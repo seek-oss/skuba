@@ -98,6 +98,10 @@ Patch skipped: Replace Prettier VS Code recommendation with Oxc - no Prettier VS
 Patch skipped: Replace import-x/order ESLint disables with oxfmt-ignore comments - no import-x/order ESLint disables to replace upgrade-skuba
 
 Patch skipped: Migrate default imports from @seek/logger to named createLogger imports - no default imports from @seek/logger upgrade-skuba
+Upgrading project to Node.js 26 and package targets to Node.js 24.11.0
+Upgraded project to Node.js 26 and package targets to Node.js 24.11.0
+
+Patch applied: Migrate Node.js 26 upgrade-skuba
 
 skuba update complete. upgrade-skuba
 
@@ -244,6 +248,10 @@ Patch skipped: Replace Prettier VS Code recommendation with Oxc - no Prettier VS
 Patch skipped: Replace import-x/order ESLint disables with oxfmt-ignore comments - no import-x/order ESLint disables to replace upgrade-skuba
 
 Patch skipped: Migrate default imports from @seek/logger to named createLogger imports - no default imports from @seek/logger upgrade-skuba
+Upgrading project to Node.js 26 and package targets to Node.js 24.11.0
+Upgraded project to Node.js 26 and package targets to Node.js 24.11.0
+
+Patch applied: Migrate Node.js 26 upgrade-skuba
 
 skuba update complete. upgrade-skuba
 
@@ -364,6 +372,10 @@ Patch skipped: Replace Prettier VS Code recommendation with Oxc - no Prettier VS
 Patch skipped: Replace import-x/order ESLint disables with oxfmt-ignore comments - no import-x/order ESLint disables to replace upgrade-skuba
 
 Patch skipped: Migrate default imports from @seek/logger to named createLogger imports - no default imports from @seek/logger upgrade-skuba
+Upgrading project to Node.js 26 and package targets to Node.js 24.11.0
+Upgraded project to Node.js 26 and package targets to Node.js 24.11.0
+
+Patch applied: Migrate Node.js 26 upgrade-skuba
 
 skuba update complete. upgrade-skuba
 
@@ -479,6 +491,10 @@ Patch skipped: Replace Prettier VS Code recommendation with Oxc - no Prettier VS
 Patch skipped: Replace import-x/order ESLint disables with oxfmt-ignore comments - no import-x/order ESLint disables to replace upgrade-skuba
 
 Patch skipped: Migrate default imports from @seek/logger to named createLogger imports - no default imports from @seek/logger upgrade-skuba
+Upgrading project to Node.js 26 and package targets to Node.js 24.11.0
+Upgraded project to Node.js 26 and package targets to Node.js 24.11.0
+
+Patch applied: Migrate Node.js 26 upgrade-skuba
 
 skuba update complete. upgrade-skuba
 
