@@ -67,7 +67,7 @@ import { config } from './config.js';
 const DATADOG_EXTENSION_LAYER_VERSION = 96;
 
 // Updated by https://github.com/seek-oss/rynovate
-const DATADOG_NODE_LAYER_VERSION = 126;
+const DATADOG_NODE_LAYER_VERSION = 144;
 
 export class AppStack extends Stack {
   constructor(scope: Construct, id: string, props?: StackProps) {
@@ -242,7 +242,7 @@ export class AppStack extends Stack {
       const DATADOG_EXTENSION_LAYER_VERSION = 96;
 
       // Updated by https://github.com/seek-oss/rynovate
-      const DATADOG_NODE_LAYER_VERSION = 126;
+      const DATADOG_NODE_LAYER_VERSION = 144;
 
       export class AppStack extends Stack {
         constructor(scope: Construct, id: string, props?: StackProps) {
