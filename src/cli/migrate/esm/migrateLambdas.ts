@@ -252,7 +252,7 @@ const migrateCdkLambdas = async (
             edits.push({
               startPos: insertPos,
               endPos: insertPos,
-              insertedText: 'const DATADOG_NODE_LAYER_VERSION = 126;\n',
+              insertedText: 'const DATADOG_NODE_LAYER_VERSION = 144;\n',
             });
 
             edits.push({
