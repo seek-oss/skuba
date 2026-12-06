@@ -406,7 +406,7 @@ This migration guide assumes that your project was scaffolded with a **skuba** t
     ```
 
     ```diff
-    - seek-oss/docker-ecr-cache#v2.1.0:
+    - seek-oss/docker-ecr-cache#v2.1.0:
     + seek-oss/docker-ecr-cache#v3.0.0:
         cache-on:
     -     - package.json
@@ -461,19 +461,19 @@ This migration guide assumes that your project was scaffolded with a **skuba** t
 
 ## FAQ
 
-**Q:** I'm running into `ERR_PNPM_CANNOT_DEPLOY  A deploy is only possible from inside a workspace`
+**Q:** I'm running into `ERR_PNPM_CANNOT_DEPLOY A deploy is only possible from inside a workspace`
 
 **A:** `pnpm deploy` is a reserved command. Use `pnpm run deploy` instead.
 
 ---
 
-**Q:** I'm seeing `ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL  Command "<NAME>" not found` in my pipeline
+**Q:** I'm seeing `ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL Command "<NAME>" not found` in my pipeline
 
 **A:** Ensure `pnpm install --offline` is referenced earlier within pipeline step as shown in step 14.
 
 ---
 
-**Q:** I'm seeing `ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL  Command "workspace" not found` in my pipeline
+**Q:** I'm seeing `ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL Command "workspace" not found` in my pipeline
 
 **A:** `pnpm workspace <PACKAGE_NAME>` does not work. Replace it with the [`--filter`](https://pnpm.io/filtering) flag.
 
