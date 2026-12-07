@@ -33,12 +33,20 @@ const DIGEST = String.raw`(?<digest>@sha256:[a-f0-9]{64})?`;
 
 type Groups = Partial<Record<string, string>>;
 
+type UpgradeOptions = {
+  nodeVersion: string;
+  /**
+   * The minimum Debian version for distroless images.
+   */
+  debianVersion?: string;
+};
+
 type ImagePattern = {
   regex: () => RegExp;
   /**
    * Builds the upgraded image reference without a digest.
    */
-  image: (groups: Groups, nodeVersion: string) => string;
+  image: (groups: Groups, options: UpgradeOptions) => string;
 };
 
 const IMAGE_PATTERNS: ImagePattern[] = [
@@ -48,7 +56,7 @@ const IMAGE_PATTERNS: ImagePattern[] = [
         String.raw`${PREFIX}(?<registry>public\.ecr\.aws\/docker\/library\/)?node:(?<version>[0-9]+(?:\.[0-9]+(?:\.[0-9]+)?)?)(?<variant>-[a-z0-9][a-z0-9.-]*)?${DIGEST}${SUFFIX}`,
         'gm',
       ),
-    image: ({ registry = '', variant = '' }, nodeVersion) =>
+    image: ({ registry = '', variant = '' }, { nodeVersion }) =>
       `${registry}node:${nodeVersion}${variant}`,
   },
   {
@@ -57,8 +65,12 @@ const IMAGE_PATTERNS: ImagePattern[] = [
         String.raw`${PREFIX}gcr\.io\/distroless\/nodejs(?<version>\d+)-debian(?<debian>\d+)(?<tag>:[\w][\w.-]*)?${DIGEST}${SUFFIX}`,
         'gm',
       ),
-    image: ({ debian = '', tag = '' }, nodeVersion) =>
-      `gcr.io/distroless/nodejs${nodeVersion}-debian${debian}${tag}`,
+    image: ({ debian = '', tag = '' }, { nodeVersion, debianVersion }) =>
+      `gcr.io/distroless/nodejs${nodeVersion}-debian${
+        debianVersion && Number(debian) < Number(debianVersion)
+          ? debianVersion
+          : debian
+      }${tag}`,
   },
   {
     // Hirer golden images. Their tags are specific to each image, so upgraded
@@ -69,8 +81,10 @@ const IMAGE_PATTERNS: ImagePattern[] = [
         String.raw`(?<registry>public\.ecr\.aws\/(?:seek-hirer-granite|i3c7m4r8)\/)(?<distroless>distroless-)?node-(?<version>\d+)(?<variant>-alpine)?(?![\w.-])(?::[\w][\w.-]*)?${DIGEST}`,
         'g',
       ),
-    image: ({ registry = '', distroless = '', variant = '' }, nodeVersion) =>
-      `${registry}${distroless}node-${nodeVersion}${variant}:latest`,
+    image: (
+      { registry = '', distroless = '', variant = '' },
+      { nodeVersion },
+    ) => `${registry}${distroless}node-${nodeVersion}${variant}:latest`,
   },
 ];
 
@@ -110,8 +124,9 @@ const replaceAsync = async (
  */
 export const upgradeContainerImages = async (
   dir: string,
-  nodeVersion: string,
+  options: UpgradeOptions,
 ) => {
+  const { nodeVersion } = options;
   const readFile = createDestinationFileReader(dir);
   const paths = new Set(
     await globFiles(CONTAINER_IMAGE_FILES, {
@@ -152,7 +167,7 @@ export const upgradeContainerImages = async (
               return match[0];
             }
 
-            const image = pattern.image(groups, nodeVersion);
+            const image = pattern.image(groups, options);
 
             if (!digest) {
               return `${prefix}${image}${suffix}`;

@@ -170,6 +170,10 @@ type Versions = {
     default?: LibChanges;
     package?: LibChanges;
   };
+  /**
+   * The minimum Debian version for upgraded distroless images.
+   */
+  debianVersion?: string;
 };
 
 const getTemplatedReplace = async (
@@ -304,7 +308,10 @@ const upgrade = async (versions: Versions, dir: string) => {
     await runSubPatch(dir, subPatch);
   }
 
-  await upgradeContainerImages(dir, versions.nodeVersion);
+  await upgradeContainerImages(dir, {
+    nodeVersion: versions.nodeVersion,
+    debianVersion: versions.debianVersion,
+  });
 
   await runTsconfigLibPatch(dir, versions);
 };
@@ -316,6 +323,7 @@ export const nodeVersionMigration = async (
     packageNodeVersion,
     packageECMAScriptVersion,
     tsconfigLib,
+    debianVersion,
     infraPackages,
   }: Versions & {
     infraPackages: Array<{ name: string; version: string }>;
@@ -335,6 +343,7 @@ export const nodeVersionMigration = async (
         packageNodeVersion,
         packageECMAScriptVersion,
         tsconfigLib,
+        debianVersion,
       },
       dir,
     );

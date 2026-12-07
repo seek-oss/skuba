@@ -477,4 +477,35 @@ describe('nodeVersionMigration', () => {
       Dockerfile: 'FROM node:24-alpine AS build',
     });
   });
+
+  it('upgrades the Debian version of upgraded distroless images', async () => {
+    vol.fromJSON(
+      {
+        'Dockerfile.1': 'FROM gcr.io/distroless/nodejs24-debian12:nonroot',
+        'Dockerfile.2': `FROM gcr.io/distroless/nodejs22-debian12@sha256:${'a'.repeat(64)} AS runtime`,
+        'Dockerfile.3': 'FROM gcr.io/distroless/nodejs24-debian14',
+        'Dockerfile.4': 'FROM gcr.io/distroless/nodejs26-debian12',
+      },
+      process.cwd(),
+    );
+
+    await nodeVersionMigration({
+      nodeVersion: '26',
+      ECMAScriptVersion: 'ES2025',
+      packageNodeVersion: '24.11.0',
+      packageECMAScriptVersion: 'ES2025',
+      debianVersion: '13',
+      infraPackages: [],
+    });
+
+    expect(volToJson()).toEqual({
+      'Dockerfile.1': 'FROM gcr.io/distroless/nodejs26-debian13:nonroot',
+      'Dockerfile.2': `FROM gcr.io/distroless/nodejs26-debian13@${NEW_DIGEST} AS runtime`,
+      'Dockerfile.3': 'FROM gcr.io/distroless/nodejs26-debian14',
+      'Dockerfile.4': 'FROM gcr.io/distroless/nodejs26-debian12',
+    });
+    expect(lookupImageDigest).toHaveBeenCalledWith(
+      'gcr.io/distroless/nodejs26-debian13',
+    );
+  });
 });
