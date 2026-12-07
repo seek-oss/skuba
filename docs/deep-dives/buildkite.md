@@ -26,7 +26,7 @@ steps:
   - command: pnpm lint
     plugins:
       - ...
-      - docker#v5.14.0:
+      - docker#v5.15.0:
           # Enable GitHub integrations.
           environment:
             - GITHUB_API_TOKEN
