@@ -144,6 +144,9 @@ skuba migrate node26
 Node.js 26 includes breaking changes.
 For more information on the upgrade, refer to the Node.js [release notes][node-26].
 
+Distroless images are also upgraded to Debian 13,
+for example `gcr.io/distroless/nodejs24-debian12` becomes `gcr.io/distroless/nodejs26-debian13`.
+
 [node-26]: https://nodejs.org/en/blog/release/v26.0.0
 
 ### skuba migrate node24

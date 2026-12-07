@@ -98,6 +98,7 @@ export const migrations = {
           ],
         },
       },
+      debianVersion: '13',
       datadogNodeLayerVersion: 144,
       infraPackages: [
         {
