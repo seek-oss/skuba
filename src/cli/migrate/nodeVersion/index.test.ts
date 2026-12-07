@@ -152,6 +152,8 @@ describe('nodeVersionMigration', () => {
           'ARG BASE_IMAGE=public.ecr.aws/i3c7m4r8/node-22\nFROM ${BASE_IMAGE}',
         'Dockerfile.other':
           'FROM public.ecr.aws/some-other-team/node-22:latest\nRUN echo "hello"',
+        'Dockerfile.unknown':
+          'FROM public.ecr.aws/seek-hirer-granite/node-22-slim:1.0.0\nFROM public.ecr.aws/i3c7m4r8/node-22-alpine3.20',
         'docker-compose.yml':
           'services:\n  app:\n    image: public.ecr.aws/seek-hirer-granite/node-22-alpine:1.2.3\n',
         '.buildkite/pipeline.yml':
@@ -165,6 +167,8 @@ describe('nodeVersionMigration', () => {
           'ARG BASE_IMAGE=public.ecr.aws/i3c7m4r8/node-24:latest\nFROM ${BASE_IMAGE}',
         'Dockerfile.other':
           'FROM public.ecr.aws/some-other-team/node-22:latest\nRUN echo "hello"',
+        'Dockerfile.unknown':
+          'FROM public.ecr.aws/seek-hirer-granite/node-22-slim:1.0.0\nFROM public.ecr.aws/i3c7m4r8/node-22-alpine3.20',
         'docker-compose.yml':
           'services:\n  app:\n    image: public.ecr.aws/seek-hirer-granite/node-24-alpine:latest\n',
         '.buildkite/pipeline.yml':

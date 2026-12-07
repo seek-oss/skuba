@@ -62,10 +62,11 @@ const IMAGE_PATTERNS: ImagePattern[] = [
   },
   {
     // Hirer golden images. Their tags are specific to each image, so upgraded
-    // images are pointed to `latest`.
+    // images are pointed to `latest`. `i3c7m4r8` is the default ECR Public
+    // alias of the `seek-hirer-granite` registry.
     regex: () =>
       new RegExp(
-        String.raw`(?<registry>public\.ecr\.aws\/(?:seek-hirer-granite|i3c7m4r8)\/)(?<distroless>distroless-)?node-(?<version>\d+)(?<variant>-alpine)?(?::[\w][\w.-]*)?${DIGEST}`,
+        String.raw`(?<registry>public\.ecr\.aws\/(?:seek-hirer-granite|i3c7m4r8)\/)(?<distroless>distroless-)?node-(?<version>\d+)(?<variant>-alpine)?(?![\w.-])(?::[\w][\w.-]*)?${DIGEST}`,
         'g',
       ),
     image: ({ registry = '', distroless = '', variant = '' }, nodeVersion) =>
