@@ -5,6 +5,7 @@
     "lib": [
       "ES2025",
       "ESNext.Array",
+      "ESNext.Collection",
       "ESNext.Date",
       "ESNext.Disposable",
       "ESNext.Error",
