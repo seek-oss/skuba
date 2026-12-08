@@ -464,11 +464,14 @@ describe('nodeVersionMigration', () => {
   });
 
   it('upgrades pinned Datadog Node layer versions', async () => {
+    // Versions are interpolated so that skuba's own upgrade patches do not
+    // rewrite these fixtures when they run against this repository.
+    const [old, oldInline, target] = [126, 130, 144];
+
     vol.fromJSON(
       {
-        'infra/appStack.ts':
-          'const DATADOG_EXTENSION_LAYER_VERSION = 90;\nconst DATADOG_NODE_LAYER_VERSION = 126;\n',
-        'src/config.ts': 'export const config = { nodeLayerVersion: 130 };\n',
+        'infra/appStack.ts': `const DATADOG_EXTENSION_LAYER_VERSION = 90;\nconst DATADOG_NODE_LAYER_VERSION = ${old};\n`,
+        'src/config.ts': `export const config = { nodeLayerVersion: ${oldInline} };\n`,
       },
       process.cwd(),
     );
@@ -478,14 +481,13 @@ describe('nodeVersionMigration', () => {
       ECMAScriptVersion: 'ES2025',
       packageNodeVersion: '24.11.0',
       packageECMAScriptVersion: 'ES2025',
-      datadogNodeLayerVersion: 144,
+      datadogNodeLayerVersion: target,
       infraPackages: [],
     });
 
     expect(volToJson()).toEqual({
-      'infra/appStack.ts':
-        'const DATADOG_EXTENSION_LAYER_VERSION = 90;\nconst DATADOG_NODE_LAYER_VERSION = 144;\n',
-      'src/config.ts': 'export const config = { nodeLayerVersion: 144 };\n',
+      'infra/appStack.ts': `const DATADOG_EXTENSION_LAYER_VERSION = 90;\nconst DATADOG_NODE_LAYER_VERSION = ${target};\n`,
+      'src/config.ts': `export const config = { nodeLayerVersion: ${target} };\n`,
     });
   });
 
