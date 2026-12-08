@@ -143,5 +143,15 @@
       depNameTemplate: 'datadog lambda extension layer',
       datasourceTemplate: 'github-releases',
     },
+    {
+      customType: 'regex',
+      description: 'Bump manual pnpm installation pins in Dockerfiles',
+      managerFilePatterns: ['/(^|/)([^/]*\\.)?[Dd]ockerfile[^/]*$/'],
+      matchStrings: [
+        'npm (?:i|install)[^\\n]*?\\bpnpm@(?<currentValue>[^\\s\'"&]+)',
+      ],
+      depNameTemplate: 'pnpm',
+      datasourceTemplate: 'npm',
+    },
   ],
 }
