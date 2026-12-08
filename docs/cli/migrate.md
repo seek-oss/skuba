@@ -164,7 +164,30 @@ Global Corepack installs and `ENV COREPACK_DEFAULT_TO_LATEST=0` workarounds are 
 ```
 
 Dockerfiles are left as is if an exact pnpm version cannot be found.
+
 Keep the pinned version in sync with your `package.json` when you upgrade pnpm.
+[Rynovate] bumps these pins alongside your `package.json`.
+If your Renovate config does not extend `github>seek-oss/rynovate`,
+add the following to keep them in sync:
+
+```json
+{
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Bump manual pnpm installation pins in Dockerfiles",
+      "managerFilePatterns": ["/(^|/)([^/]*\\.)?[Dd]ockerfile[^/]*$/"],
+      "matchStrings": [
+        "npm (?:i|install)[^\\n]*?\\bpnpm@(?<currentValue>[^\\s'\"&]+)"
+      ],
+      "depNameTemplate": "pnpm",
+      "datasourceTemplate": "npm"
+    }
+  ]
+}
+```
+
+[Rynovate]: https://github.com/seek-oss/rynovate/pull/269
 
 Node.js 26 includes breaking changes.
 For more information on the upgrade, refer to the Node.js [release notes][node-26].
