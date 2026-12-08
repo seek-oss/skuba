@@ -29,7 +29,7 @@ const PREFIX = String.raw`^(?<prefix>FROM.* |\s*(?:-\s+)?image:\s+["']?)`;
  */
 const SUFFIX = String.raw`(?<suffix>["']?(?: .*)?)$`;
 
-const DIGEST = String.raw`(?<digest>@sha256:[a-f0-9]{64})?`;
+const DIGEST = String.raw`(?<digest>@(?:sha256:[a-f0-9]{64}|sha512:[a-f0-9]{128}))?`;
 
 type Groups = Partial<Record<string, string>>;
 

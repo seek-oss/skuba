@@ -478,6 +478,19 @@ describe('nodeVersionMigration', () => {
     });
   });
 
+  it('re-pins images pinned to a sha512 digest', async () => {
+    vol.fromJSON(
+      { Dockerfile: `FROM node:22-alpine@sha512:${'a'.repeat(128)} AS build` },
+      process.cwd(),
+    );
+
+    await migrate();
+
+    expect(volToJson()).toEqual({
+      Dockerfile: `FROM node:24-alpine@${NEW_DIGEST} AS build`,
+    });
+  });
+
   it('upgrades the Debian version of upgraded distroless images', async () => {
     vol.fromJSON(
       {

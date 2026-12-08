@@ -82,6 +82,16 @@ describe('lookupImageDigest', () => {
     );
   });
 
+  it('returns a sha512 digest', async () => {
+    const digest = `sha512:${'d'.repeat(128)}`;
+
+    fetchMock.mockResolvedValueOnce(
+      new Response(null, { headers: { 'docker-content-digest': digest } }),
+    );
+
+    await expect(lookupImageDigest('node:26')).resolves.toBe(digest);
+  });
+
   it('authenticates with a bearer token challenge', async () => {
     fetchMock
       .mockResolvedValueOnce(

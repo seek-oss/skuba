@@ -9,7 +9,7 @@ const MANIFEST_MEDIA_TYPES = [
   'application/vnd.docker.distribution.manifest.v2+json',
 ].join(', ');
 
-const DIGEST_REGEX = /^sha256:[a-f0-9]{64}$/;
+const DIGEST_REGEX = /^(?:sha256:[a-f0-9]{64}|sha512:[a-f0-9]{128})$/;
 
 const TIMEOUT_MS = 10_000;
 
