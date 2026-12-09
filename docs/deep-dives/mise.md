@@ -106,7 +106,8 @@ mise settings get idiomatic_version_file_enable_tools
 
 The output should include `node` and `pnpm`.
 If your project declares only a `package.json#/engines/node` range,
-add an `.nvmrc` with the version to develop with.
+add an `.nvmrc` with the version to develop with,
+or set `package.json#/devEngines/runtime` with `name` set to `node` and `version` set to that version.
 
 [`skuba migrate`]: ../cli/migrate.md
 [Install mise]: https://mise.jdx.dev/getting-started.html
