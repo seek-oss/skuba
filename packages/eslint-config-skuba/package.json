@@ -1,6 +1,6 @@
 {
   "name": "eslint-config-skuba",
-  "version": "9.3.0",
+  "version": "10.0.0",
   "private": false,
   "description": "ESLint config for skuba",
   "homepage": "https://github.com/seek-oss/skuba/tree/main/packages/eslint-config-skuba#readme",
@@ -54,14 +54,20 @@
     "eslint": "^9.22.0",
     "typescript": ">=5.5.4"
   },
-  "engines": {
-    "node": ">=22.14.0"
+  "devEngines": {
+    "packageManager": {
+      "name": "pnpm",
+      "version": "12.23.0",
+      "onFail": "error"
+    }
   },
-  "packageManager": "pnpm@10.34.5",
+  "engines": {
+    "node": ">=24.11.0"
+  },
   "skuba": {
     "entryPoint": "index.js",
     "template": "oss-npm-package",
     "type": "package",
-    "version": "16.3.0"
+    "version": "16.4.0"
   }
 }

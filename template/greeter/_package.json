@@ -23,11 +23,17 @@
     "skuba-dive": "^4.1.0"
   },
   "devDependencies": {
-    "@types/node": "^24.10.2",
+    "@types/node": "^26.6.6",
     "skuba": "*"
   },
-  "packageManager": "pnpm@10.34.5",
+  "devEngines": {
+    "packageManager": {
+      "name": "pnpm",
+      "version": "12.23.0",
+      "onFail": "error"
+    }
+  },
   "engines": {
-    "node": ">=24"
+    "node": ">=26"
   }
 }

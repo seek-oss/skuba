@@ -18,14 +18,19 @@ type StreamStdioOptions = { streamStdio?: true };
 const runCommand = <T extends Options>(
   command: string,
   args: string[],
-  { streamStdio, ...execaOptions }: ExecOptions<T> = {} as T,
-) => {
-  const subprocess = execa(command, args, {
-    localDir: execaOptions?.localDir ?? import.meta.dirname,
+  options: ExecOptions<T>,
+): ResultPromise<T> => {
+  const { streamStdio } = options;
+
+  const execaOptions = {
+    localDir: import.meta.dirname,
     preferLocal: true,
     stdio: 'inherit',
-    ...execaOptions,
-  });
+    ...options,
+  };
+  delete execaOptions.streamStdio;
+
+  const subprocess = execa(command, args, execaOptions);
 
   if (streamStdio) {
     subprocess.stderr?.pipe(process.stderr);
@@ -44,7 +49,7 @@ export const createExec =
   (command, ...args) =>
     runCommand(command, args, opts);
 
-export const exec: Exec = (command, ...args) => runCommand(command, args);
+export const exec: Exec = (command, ...args) => runCommand(command, args, {});
 
 export const ensureCommands = async (...names: string[]) => {
   let success = true;

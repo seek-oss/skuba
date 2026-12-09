@@ -64,6 +64,12 @@ The migration will attempt to proceed if your project:
   For example, including `ES2024` allows you to use the [`Object.groupBy()` static method].
   The features available in each new ECMAScript version are summarised on [node.green](https://node.green/).
 
+  Alongside upgrading the base ECMAScript lib,
+  **skuba** removes `ES20xx.*` libs that the base lib already covers,
+  and adds newer libs for language features that the target Node.js runtime supports.
+  For example, `skuba migrate node24` adds `ESNext.Disposable` for [`using` declarations].
+  Projects that include `ESNext` in `lib` do not receive these additions.
+
 - `target` configures the transpilation behaviour of the TypeScript compiler.
 
   Back-end applications typically synchronise `lib` with their Node.js runtime.
@@ -120,11 +126,156 @@ The following fields are modified for npm packages:
 As of **skuba** 14, `skuba migrate` attempts to upgrade underlying infrastructure packages for compatibility with the new Node.js version. These include `aws-cdk-lib`, `datadog-cdk-constructs-v2`, `osls`, `serverless`, `serverless-plugin-datadog` and `@types/node`.
 
 [`Object.groupBy()` static method]: https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Object/groupBy
+[`using` declarations]: https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Statements/using
 [active LTS version]: https://nodejs.org/en/about/previous-releases#nodejs-releases
 [Node Target Mapping]: https://github.com/microsoft/TypeScript/wiki/Node-Target-Mapping
 [patches]: ./lint.md#patches
 [semantic versioning]: https://semver.org/
 [template]: ../templates/index.md
+
+### skuba migrate node26
+
+Attempts to automatically upgrade your project to Node.js 26 and your package targets to Node.js 24.11.0+.
+
+```shell
+skuba migrate node26
+```
+
+Node.js 26 no longer bundles Corepack,
+so the migration removes Corepack from your Dockerfiles and installs pnpm directly instead.
+The pnpm version is pinned to the exact version in the nearest `package.json`:
+
+```diff
+- RUN --mount=type=bind,source=package.json,target=package.json \
+-     corepack enable pnpm && corepack install
++ RUN npm install --global pnpm@12.20.0
+```
+
+Global Corepack installs and `ENV COREPACK_DEFAULT_TO_LATEST=0` workarounds are removed:
+
+```diff
+- RUN npm install --global corepack@0.31.0
+-
+- ENV COREPACK_DEFAULT_TO_LATEST=0
+-
+- RUN --mount=type=bind,source=package.json,target=package.json \
+-     corepack enable pnpm && corepack install
++ RUN npm install --global pnpm@12.20.0
+```
+
+Dockerfiles are left as is if an exact pnpm version cannot be found.
+
+Keep the pinned version in sync with your `package.json` when you upgrade pnpm.
+[Rynovate] bumps these pins alongside your `package.json`.
+If your Renovate config does not extend `github>seek-oss/rynovate`,
+add the following to keep them in sync:
+
+```json
+{
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Bump manual pnpm installation pins in Dockerfiles",
+      "managerFilePatterns": ["/(^|/)([^/]*\\.)?[Dd]ockerfile[^/]*$/"],
+      "matchStrings": [
+        "npm (?:i|install)[^\\n]*?\\bpnpm@(?<currentValue>[^\\s'\"&]+)"
+      ],
+      "depNameTemplate": "pnpm",
+      "datasourceTemplate": "npm"
+    }
+  ]
+}
+```
+
+[Rynovate]: https://github.com/seek-oss/rynovate/pull/269
+
+The migration also moves `package.json#/packageManager` to `package.json#/devEngines/packageManager`:
+
+```diff
+- "packageManager": "pnpm@12.20.0",
++ "devEngines": {
++   "packageManager": {
++     "name": "pnpm",
++     "version": "12.20.0",
++     "onFail": "error"
++   }
++ },
+```
+
+Buildkite pipelines and shell scripts that cache on the field are updated to match:
+
+```diff
+  cache-on:
+-   - package.json#.packageManager
++   - package.json#.devEngines.packageManager
+```
+
+#### Managing Node.js and pnpm locally
+
+Your local Node.js 26 install no longer includes Corepack either,
+so `corepack enable` can no longer provide pnpm.
+We recommend [mise] to manage your Node.js and pnpm versions instead.
+mise can read the versions your project already declares:
+
+- Node.js from `.nvmrc`, `.node-version` or `package.json#/devEngines/runtime`
+- pnpm from `package.json#/devEngines/packageManager` or `package.json#/packageManager`
+
+To migrate from Corepack to mise:
+
+1. [Install mise] and activate it in your shell, for example on macOS with zsh:
+
+   ```shell
+   brew install mise
+   echo 'eval "$(mise activate zsh)"' >> ~/.zshrc
+   ```
+
+2. Remove the Corepack shims from your current Node.js install so they do not shadow the pnpm that mise installs:
+
+   ```shell
+   corepack disable
+   ```
+
+   If you installed Corepack globally, uninstall it too:
+
+   ```shell
+   npm uninstall --global corepack
+   ```
+
+3. Let mise read the Node.js and pnpm versions declared in your projects:
+
+   ```shell
+   mise settings add idiomatic_version_file_enable_tools node
+   mise settings add idiomatic_version_file_enable_tools pnpm
+   ```
+
+4. Install the declared versions from your project directory:
+
+   ```shell
+   mise install
+   ```
+
+5. Check that the versions match your project:
+
+   ```shell
+   node --version
+   pnpm --version
+   ```
+
+mise switches versions as you move between projects,
+and installs the new versions after `skuba migrate` or Renovate bumps them when you run `mise install`.
+See the [mise deep dive] for more on using mise with **skuba** projects.
+
+[Install mise]: https://mise.jdx.dev/getting-started.html
+[mise deep dive]: ../deep-dives/mise.md
+[mise]: https://mise.jdx.dev/lang/node.html
+
+Node.js 26 includes breaking changes.
+For more information on the upgrade, refer to the Node.js [release notes][node-26].
+
+Distroless images are also upgraded to Debian 13,
+for example `gcr.io/distroless/nodejs24-debian12` becomes `gcr.io/distroless/nodejs26-debian13`.
+
+[node-26]: https://nodejs.org/en/blog/release/v26.0.0
 
 ### skuba migrate node24
 
@@ -325,9 +476,10 @@ export const functionUnderTest = () => {
   return someFunction();
 };
 
+import { someFunction } from '@seek/package-b';
+
 // example.test.ts
 import { functionUnderTest } from './file.js';
-import { someFunction } from '@seek/package-b';
 
 vi.mock('@seek/package-b');
 
@@ -726,6 +878,35 @@ For the keen observers, we have decided to ease the migration by firstly adoptin
 [Improving Performance]: https://vitest.dev/guide/improving-performance.html
 [Migrating from Jest]: https://vitest.dev/guide/migration.html#jest
 [open an issue]: https://github.com/seek-oss/skuba/issues/new
+
+## skuba migrate oxfmt-vscode
+
+Configures `.vscode/settings.json` to use [Oxc] as the default formatter for JavaScript and TypeScript files, with format-on-save enabled.
+
+```shell
+skuba migrate oxfmt-vscode
+```
+
+The following settings are written (merging with any existing content):
+
+```json
+{
+  "editor.formatOnSave": true,
+  "[javascript]": {
+    "editor.defaultFormatter": "oxc.oxc-vscode"
+  },
+  "[typescript]": {
+    "editor.defaultFormatter": "oxc.oxc-vscode"
+  }
+}
+```
+
+You will need the [Oxc VS Code extension] installed for formatting to work.
+
+[Oxc]: https://oxc.rs
+[Oxc VS Code extension]: https://marketplace.visualstudio.com/items?itemName=oxc.oxc-vscode
+
+---
 
 ## skuba migrate file-extensions
 

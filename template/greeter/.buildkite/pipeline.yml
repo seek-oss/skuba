@@ -8,7 +8,7 @@ configs:
     - &docker-ecr-cache
       seek-oss/docker-ecr-cache#v3.0.0:
         cache-on:
-          - package.json#.packageManager
+          - package.json#.devEngines.packageManager
           - pnpm-lock.yaml
           - pnpm-workspace.yaml
         secrets:
@@ -29,7 +29,7 @@ steps:
       GET_NPM_TOKEN: please
     plugins:
       - *docker-ecr-cache
-      - docker-compose#v5.14.0:
+      - docker-compose#v5.18.0:
           environment:
             - GITHUB_API_TOKEN
           mount-buildkite-agent: true

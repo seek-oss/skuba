@@ -85,6 +85,8 @@ Patch skipped: Remove pnpm-plugin-skuba from package.json pnpm config - no packa
 
 Patch skipped: Replace the dd-trace NODE_OPTIONS Lambda hack with datadog-lambda-js >=12.140.0 - no datadog lambda hack to remove upgrade-skuba
 
+Patch applied: Migrate pnpm v10 to v11 upgrade-skuba
+
 Patch skipped: Upgrade aws-sdk-client-mock-vitest to 8.0.0 - no package.json or pnpm-workspace.yaml files to patch upgrade-skuba
 
 Patch skipped: Update tsdown attw: true to the node16 profile - no tsdown.config files found upgrade-skuba
@@ -96,6 +98,10 @@ Patch skipped: Replace Prettier VS Code recommendation with Oxc - no Prettier VS
 Patch skipped: Replace import-x/order ESLint disables with oxfmt-ignore comments - no import-x/order ESLint disables to replace upgrade-skuba
 
 Patch skipped: Migrate default imports from @seek/logger to named createLogger imports - no default imports from @seek/logger upgrade-skuba
+Upgrading project to Node.js 26 and package targets to Node.js 24.11.0
+Upgraded project to Node.js 26 and package targets to Node.js 24.11.0
+
+Patch applied: Migrate Node.js 26 upgrade-skuba
 
 skuba update complete. upgrade-skuba
 
@@ -229,6 +235,8 @@ Patch skipped: Remove pnpm-plugin-skuba from package.json pnpm config - no packa
 
 Patch skipped: Replace the dd-trace NODE_OPTIONS Lambda hack with datadog-lambda-js >=12.140.0 - no datadog lambda hack to remove upgrade-skuba
 
+Patch applied: Migrate pnpm v10 to v11 upgrade-skuba
+
 Patch skipped: Upgrade aws-sdk-client-mock-vitest to 8.0.0 - no package.json or pnpm-workspace.yaml files to patch upgrade-skuba
 
 Patch skipped: Update tsdown attw: true to the node16 profile - no tsdown.config files found upgrade-skuba
@@ -240,6 +248,10 @@ Patch skipped: Replace Prettier VS Code recommendation with Oxc - no Prettier VS
 Patch skipped: Replace import-x/order ESLint disables with oxfmt-ignore comments - no import-x/order ESLint disables to replace upgrade-skuba
 
 Patch skipped: Migrate default imports from @seek/logger to named createLogger imports - no default imports from @seek/logger upgrade-skuba
+Upgrading project to Node.js 26 and package targets to Node.js 24.11.0
+Upgraded project to Node.js 26 and package targets to Node.js 24.11.0
+
+Patch applied: Migrate Node.js 26 upgrade-skuba
 
 skuba update complete. upgrade-skuba
 
@@ -347,6 +359,8 @@ Patch skipped: Remove pnpm-plugin-skuba from package.json pnpm config - no packa
 
 Patch skipped: Replace the dd-trace NODE_OPTIONS Lambda hack with datadog-lambda-js >=12.140.0 - no datadog lambda hack to remove upgrade-skuba
 
+Patch applied: Migrate pnpm v10 to v11 upgrade-skuba
+
 Patch skipped: Upgrade aws-sdk-client-mock-vitest to 8.0.0 - no package.json or pnpm-workspace.yaml files to patch upgrade-skuba
 
 Patch skipped: Update tsdown attw: true to the node16 profile - no tsdown.config files found upgrade-skuba
@@ -358,6 +372,10 @@ Patch skipped: Replace Prettier VS Code recommendation with Oxc - no Prettier VS
 Patch skipped: Replace import-x/order ESLint disables with oxfmt-ignore comments - no import-x/order ESLint disables to replace upgrade-skuba
 
 Patch skipped: Migrate default imports from @seek/logger to named createLogger imports - no default imports from @seek/logger upgrade-skuba
+Upgrading project to Node.js 26 and package targets to Node.js 24.11.0
+Upgraded project to Node.js 26 and package targets to Node.js 24.11.0
+
+Patch applied: Migrate Node.js 26 upgrade-skuba
 
 skuba update complete. upgrade-skuba
 
@@ -460,6 +478,8 @@ Patch skipped: Remove pnpm-plugin-skuba from package.json pnpm config - no packa
 
 Patch skipped: Replace the dd-trace NODE_OPTIONS Lambda hack with datadog-lambda-js >=12.140.0 - no datadog lambda hack to remove upgrade-skuba
 
+Patch applied: Migrate pnpm v10 to v11 upgrade-skuba
+
 Patch skipped: Upgrade aws-sdk-client-mock-vitest to 8.0.0 - no package.json or pnpm-workspace.yaml files to patch upgrade-skuba
 
 Patch skipped: Update tsdown attw: true to the node16 profile - no tsdown.config files found upgrade-skuba
@@ -471,6 +491,10 @@ Patch skipped: Replace Prettier VS Code recommendation with Oxc - no Prettier VS
 Patch skipped: Replace import-x/order ESLint disables with oxfmt-ignore comments - no import-x/order ESLint disables to replace upgrade-skuba
 
 Patch skipped: Migrate default imports from @seek/logger to named createLogger imports - no default imports from @seek/logger upgrade-skuba
+Upgrading project to Node.js 26 and package targets to Node.js 24.11.0
+Upgraded project to Node.js 26 and package targets to Node.js 24.11.0
+
+Patch applied: Migrate Node.js 26 upgrade-skuba
 
 skuba update complete. upgrade-skuba
 
