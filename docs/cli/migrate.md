@@ -210,6 +210,65 @@ Buildkite pipelines and shell scripts that cache on the field are updated to mat
 +   - package.json#.devEngines.packageManager
 ```
 
+#### Managing Node.js and pnpm locally
+
+Your local Node.js 26 install no longer includes Corepack either,
+so `corepack enable` can no longer provide pnpm.
+We recommend [mise] to manage your Node.js and pnpm versions instead.
+mise can read the versions your project already declares:
+
+- Node.js from `.nvmrc`, `.node-version` or `package.json#/devEngines/runtime`
+- pnpm from `package.json#/devEngines/packageManager` or `package.json#/packageManager`
+
+To migrate from Corepack to mise:
+
+1. [Install mise] and activate it in your shell, for example on macOS with zsh:
+
+   ```shell
+   brew install mise
+   echo 'eval "$(mise activate zsh)"' >> ~/.zshrc
+   ```
+
+2. Remove the Corepack shims from your current Node.js install so they do not shadow the pnpm that mise installs:
+
+   ```shell
+   corepack disable
+   ```
+
+   If you installed Corepack globally, uninstall it too:
+
+   ```shell
+   npm uninstall --global corepack
+   ```
+
+3. Let mise read the Node.js and pnpm versions declared in your projects:
+
+   ```shell
+   mise settings add idiomatic_version_file_enable_tools node
+   mise settings add idiomatic_version_file_enable_tools pnpm
+   ```
+
+4. Install the declared versions from your project directory:
+
+   ```shell
+   mise install
+   ```
+
+5. Check that the versions match your project:
+
+   ```shell
+   node --version
+   pnpm --version
+   ```
+
+mise switches versions as you move between projects,
+and installs the new versions after `skuba migrate` or Renovate bumps them when you run `mise install`.
+See the [mise deep dive] for more on using mise with **skuba** projects.
+
+[Install mise]: https://mise.jdx.dev/getting-started.html
+[mise deep dive]: ../deep-dives/mise.md
+[mise]: https://mise.jdx.dev/lang/node.html
+
 Node.js 26 includes breaking changes.
 For more information on the upgrade, refer to the Node.js [release notes][node-26].
 
