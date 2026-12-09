@@ -1,17 +1,20 @@
 import * as Git from '@skuba-lib/api/git';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import memfs, { vol } from '../../../../../../testing/memfs.js';
+import { vol } from '../../../../../../testing/memfs.js';
 import { exec } from '../../../../../../utils/exec.js';
 import type { PatchReturnType } from '../../index.js';
 
 import { migratePnpmV11 } from './migratePnpmV11.js';
 
 vi.mock('../../../../../../utils/exec.js');
-vi.mock('fs-extra', () => ({
-  default: memfs,
-  ...memfs,
-}));
+vi.mock('fs-extra', async () => {
+  const { default: memfs } = await import('../../../../../../testing/memfs.js');
+  return {
+    default: memfs,
+    ...memfs,
+  };
+});
 
 vi.mock('@skuba-lib/api/git', async () => ({
   ...(await vi.importActual<object>('@skuba-lib/api/git')),
