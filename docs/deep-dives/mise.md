@@ -109,6 +109,5 @@ If your project declares only a `package.json#/engines/node` range,
 add an `.nvmrc` with the version to develop with.
 
 [`skuba migrate`]: ../cli/migrate.md
-[`skuba migrate node26`]: ../cli/migrate.md#skuba-migrate-node26
 [Install mise]: https://mise.jdx.dev/getting-started.html
 [mise]: https://mise.jdx.dev/
