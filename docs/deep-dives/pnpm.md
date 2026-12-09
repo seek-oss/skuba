@@ -246,11 +246,15 @@ This migration guide assumes that your project was scaffolded with a **skuba** t
 
 3. Install pnpm
 
+   We recommend [mise], which reads the pnpm version from `packageManager`:
+
    ```bash
-   corepack enable && corepack install
+   mise settings add idiomatic_version_file_enable_tools pnpm
+   mise install
    ```
 
-   (Check the [install guide] for alternate methods)
+   See [managing Node.js and pnpm locally] to migrate from Corepack to mise,
+   or check the [install guide] for alternate methods.
 
 4. Create [`pnpm-workspace.yaml`]
 
@@ -505,6 +509,8 @@ This page may be [edited on GitHub].
 [contribute a change]: https://seek-oss.github.io/skuba/CONTRIBUTING.html#i-want-to-contribute-a-change
 [edited on GitHub]: https://github.com/seek-oss/skuba/edit/main/docs/deep-dives/pnpm.md
 [install guide]: https://pnpm.io/installation
+[managing Node.js and pnpm locally]: ../cli/migrate.md#managing-nodejs-and-pnpm-locally
+[mise]: ./mise.md
 [pnpm]: https://pnpm.io/
 [silly bugs]: https://www.kochan.io/nodejs/pnpms-strictness-helps-to-avoid-silly-bugs.html
 [start a discussion]: https://seek-oss.github.io/skuba/CONTRIBUTING.html#i-want-to-discuss-or-report-something
