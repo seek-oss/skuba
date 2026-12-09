@@ -463,6 +463,34 @@ describe('nodeVersionMigration', () => {
     expect(lookupImageDigest).toHaveBeenCalledWith('node:24-alpine');
   });
 
+  it('upgrades pinned Datadog Node layer versions', async () => {
+    // Versions are interpolated so that skuba's own upgrade patches do not
+    // rewrite these fixtures when they run against this repository.
+    const [old, oldInline, target] = [126, 130, 144];
+
+    vol.fromJSON(
+      {
+        'infra/appStack.ts': `const DATADOG_EXTENSION_LAYER_VERSION = 90;\nconst DATADOG_NODE_LAYER_VERSION = ${old};\n`,
+        'src/config.ts': `export const config = { nodeLayerVersion: ${oldInline} };\n`,
+      },
+      process.cwd(),
+    );
+
+    await nodeVersionMigration({
+      nodeVersion: '26',
+      ECMAScriptVersion: 'ES2025',
+      packageNodeVersion: '24.11.0',
+      packageECMAScriptVersion: 'ES2025',
+      datadogNodeLayerVersion: target,
+      infraPackages: [],
+    });
+
+    expect(volToJson()).toEqual({
+      'infra/appStack.ts': `const DATADOG_EXTENSION_LAYER_VERSION = 90;\nconst DATADOG_NODE_LAYER_VERSION = ${target};\n`,
+      'src/config.ts': `export const config = { nodeLayerVersion: ${target} };\n`,
+    });
+  });
+
   it('removes digests that cannot be looked up', async () => {
     vi.mocked(lookupImageDigest).mockResolvedValueOnce(undefined);
 

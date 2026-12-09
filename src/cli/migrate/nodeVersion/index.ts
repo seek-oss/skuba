@@ -10,6 +10,7 @@ import { createDestinationFileReader } from '../../configure/analysis/project.js
 
 import { isLikelyPackage } from './checks.js';
 import { upgradeContainerImages } from './containerImages.js';
+import { upgradeDatadogNodeLayerVersion } from './datadogLayer.js';
 import { type LibChanges, patchTsconfigLib } from './tsconfigLib.js';
 import { tryUpgradeInfraPackages } from './upgrade.js';
 
@@ -174,6 +175,7 @@ type Versions = {
    * The minimum Debian version for upgraded distroless images.
    */
   debianVersion?: string;
+  datadogNodeLayerVersion?: number;
 };
 
 const getTemplatedReplace = async (
@@ -314,6 +316,10 @@ const upgrade = async (versions: Versions, dir: string) => {
   });
 
   await runTsconfigLibPatch(dir, versions);
+
+  if (versions.datadogNodeLayerVersion) {
+    await upgradeDatadogNodeLayerVersion(dir, versions.datadogNodeLayerVersion);
+  }
 };
 
 export const nodeVersionMigration = async (
@@ -324,6 +330,7 @@ export const nodeVersionMigration = async (
     packageECMAScriptVersion,
     tsconfigLib,
     debianVersion,
+    datadogNodeLayerVersion,
     infraPackages,
   }: Versions & {
     infraPackages: Array<{ name: string; version: string }>;
@@ -344,6 +351,7 @@ export const nodeVersionMigration = async (
         packageECMAScriptVersion,
         tsconfigLib,
         debianVersion,
+        datadogNodeLayerVersion,
       },
       dir,
     );
