@@ -13,6 +13,7 @@
   ],
   lockFileMaintenance: {
     enabled: true,
+    minimumReleaseAge: null,
   },
   packageRules: [
     {
@@ -26,9 +27,13 @@
     },
     {
       matchManagers: ['npm'],
-      // Should be synchronised with AWS Lambda runtimes and Docker images
+      matchPackageNames: ['/^@vitest//', 'vitest'],
+      groupName: 'vitest',
+    },
+    {
+      matchManagers: ['npm'],
+      // Should track LTS and match .nvmrc, images, runtimes, etc.
       matchPackageNames: ['@types/node'],
-      matchFileNames: ['template/**'],
       enabled: false,
     },
     {
@@ -74,6 +79,13 @@
       schedule: 'before 3:00 am every weekday',
     },
     {
+      matchUpdateTypes: ['minor', 'patch'],
+      matchManagers: ['github-actions'],
+      automerge: true,
+      prPriority: 99,
+      schedule: 'before 3:00 am every weekday',
+    },
+    {
       matchDepTypes: ['devDependencies'],
       matchManagers: ['npm'],
       semanticCommitType: 'devDeps',
@@ -108,6 +120,7 @@
       managerFilePatterns: ['/pnpm.md$/', '/(^|/)_package\\.json$/'],
       matchStrings: [
         '"packageManager": "(?<depName>.*?)@(?<currentValue>.*?)",',
+        '"name": "(?<depName>pnpm)",\\s*"version": "(?<currentValue>[^"]+)"',
       ],
       datasourceTemplate: 'npm',
     },
@@ -130,6 +143,16 @@
       packageNameTemplate: 'DataDog/datadog-lambda-extension',
       depNameTemplate: 'datadog lambda extension layer',
       datasourceTemplate: 'github-releases',
+    },
+    {
+      customType: 'regex',
+      description: 'Bump manual pnpm installation pins in Dockerfiles',
+      managerFilePatterns: ['/(^|/)([^/]*\\.)?[Dd]ockerfile[^/]*$/'],
+      matchStrings: [
+        'npm (?:i|install)[^\\n]*?\\bpnpm@(?<currentValue>[^\\s\'"&]+)',
+      ],
+      depNameTemplate: 'pnpm',
+      datasourceTemplate: 'npm',
     },
   ],
 }

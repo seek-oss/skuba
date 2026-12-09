@@ -1,6 +1,6 @@
-import memfs, { vol } from 'memfs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import memfs, { vol } from '../../../testing/memfs.js';
 import { configForPackageManager } from '../../../utils/packageManager.js';
 import type {
   PatchConfig,
@@ -14,15 +14,8 @@ vi.mock('../../../../../../utils/exec.js', () => ({
 }));
 
 vi.mock('fs-extra', () => ({
-  default: memfs.fs,
-  ...memfs.fs,
-}));
-vi.mock('fast-glob', () => ({
-  default: async (pat: any, opts: any) => {
-    const actualFastGlob =
-      await vi.importActual<typeof import('fast-glob')>('fast-glob');
-    return actualFastGlob.glob(pat, { ...opts, fs: memfs });
-  },
+  default: memfs,
+  ...memfs,
 }));
 
 const volToJson = () => vol.toJSON(process.cwd(), undefined, true);
@@ -48,8 +41,9 @@ const baseArgs: PatchConfig = {
 
 describe('migrateLambdas', () => {
   it('should migrate the current CDK Lambda template', async () => {
-    vol.fromJSON({
-      'appStack.ts': `import { containsSkipDirective } from '@seek/aws-codedeploy-hooks';
+    vol.fromJSON(
+      {
+        'appStack.ts': `import { containsSkipDirective } from '@seek/aws-codedeploy-hooks';
 import { LambdaDeployment } from '@seek/aws-codedeploy-infra';
 import {
   Duration,
@@ -73,7 +67,7 @@ import { config } from './config.js';
 const DATADOG_EXTENSION_LAYER_VERSION = 96;
 
 // Updated by https://github.com/seek-oss/rynovate
-const DATADOG_NODE_LAYER_VERSION = 126;
+const DATADOG_NODE_LAYER_VERSION = 144;
 
 export class AppStack extends Stack {
   constructor(scope: Construct, id: string, props?: StackProps) {
@@ -151,7 +145,7 @@ export class AppStack extends Stack {
         // aws-sdk-v3 is set as an external module by default, but we want it to be bundled with the function
         externalModules: [],
         esbuildArgs: {
-          '--conditions': '@seek/<%- serviceName %>/source',
+          '--conditions': '@seek/<%- repoName %>/source',
         },
       },
       functionName: '<%- serviceName %>',
@@ -210,7 +204,9 @@ export class AppStack extends Stack {
   }
 }
 `,
-    });
+      },
+      process.cwd(),
+    );
 
     await expect(
       migrateLambdas({
@@ -246,7 +242,7 @@ export class AppStack extends Stack {
       const DATADOG_EXTENSION_LAYER_VERSION = 96;
 
       // Updated by https://github.com/seek-oss/rynovate
-      const DATADOG_NODE_LAYER_VERSION = 126;
+      const DATADOG_NODE_LAYER_VERSION = 144;
 
       export class AppStack extends Stack {
         constructor(scope: Construct, id: string, props?: StackProps) {
@@ -324,7 +320,7 @@ export class AppStack extends Stack {
               // aws-sdk-v3 is set as an external module by default, but we want it to be bundled with the function
               externalModules: [],
               esbuildArgs: {
-                '--conditions': '@seek/<%- serviceName %>/source,module',
+                '--conditions': '@seek/<%- repoName %>/source,module',
               },
             
       format: aws_lambda_nodejs.OutputFormat.ESM,
@@ -394,11 +390,12 @@ export class AppStack extends Stack {
   });
 
   it('should migrate an older CDK Lambda template', async () => {
-    vol.fromJSON({
-      'other.ts': `
+    vol.fromJSON(
+      {
+        'other.ts': `
       import { datadog } from 'datadog-lambda-js';
 `,
-      'appStack.ts': `import { containsSkipDirective } from '@seek/aws-codedeploy-hooks';
+        'appStack.ts': `import { containsSkipDirective } from '@seek/aws-codedeploy-hooks';
 import { LambdaDeployment } from '@seek/aws-codedeploy-infra';
 import {
   Duration,
@@ -498,7 +495,7 @@ export class AppStack extends Stack {
         externalModules: [],
         nodeModules: ['datadog-lambda-js', 'dd-trace'],
         esbuildArgs: {
-          '--conditions': '@seek/<%- serviceName %>/source',
+          '--conditions': '@seek/<%- repoName %>/source',
         },
       },
       functionName: '<%- serviceName %>',
@@ -556,7 +553,9 @@ export class AppStack extends Stack {
   }
 }
 `,
-    });
+      },
+      process.cwd(),
+    );
 
     await expect(
       migrateLambdas({
@@ -668,7 +667,7 @@ export class AppStack extends Stack {
               externalModules: [],
               nodeModules: ['datadog-lambda-js', 'dd-trace', 'pino'],
               esbuildArgs: {
-                '--conditions': '@seek/<%- serviceName %>/source,module',
+                '--conditions': '@seek/<%- repoName %>/source,module',
               },
             
       format: aws_lambda_nodejs.OutputFormat.ESM,
@@ -712,9 +711,7 @@ export class AppStack extends Stack {
             enableDatadogLogs: false,
             extensionLayerVersion: DATADOG_EXTENSION_LAYER_VERSION,
             flushMetricsToLogs: false,
-          
-      redirectHandler: false,
-      });
+          });
 
           datadog.addLambdaFunctions([worker]);
 
@@ -739,8 +736,9 @@ export class AppStack extends Stack {
     `);
   });
   it('should migrate an alternate CDK Lambda template', async () => {
-    vol.fromJSON({
-      'appStack.ts': `import { containsSkipDirective } from '@seek/aws-codedeploy-hooks';
+    vol.fromJSON(
+      {
+        'appStack.ts': `import { containsSkipDirective } from '@seek/aws-codedeploy-hooks';
 import { LambdaDeployment } from '@seek/aws-codedeploy-infra';
 import {
   Duration,
@@ -894,7 +892,9 @@ export class AppStack extends Stack {
   }
 }
 `,
-    });
+      },
+      process.cwd(),
+    );
 
     await expect(
       migrateLambdas({
@@ -1075,8 +1075,9 @@ export class AppStack extends Stack {
   });
 
   it('should migrate serverless files', async () => {
-    vol.fromJSON({
-      'serverless.yml': `build:
+    vol.fromJSON(
+      {
+        'serverless.yml': `build:
   esbuild:
     bundle: true
     external:
@@ -1087,7 +1088,9 @@ custom:
   datadog:
     addLayers: false
 `,
-    });
+      },
+      process.cwd(),
+    );
 
     await expect(
       migrateLambdas({
@@ -1117,18 +1120,17 @@ custom:
       custom:
         datadog:
           addLayers: false
-
-          redirectHandlers: false # TODO: Wrap your handler with the \`datadog\` function wrapper from \`datadog-lambda-js\` or the \`withLambdaExtension\` function wrapper from \`seek-datadog-custom-metrics/lambda\`. Alternatively, remove this setting and enable addLayers: true
       ",
       }
     `);
   });
 
   it('should migrate alternate serverless files', async () => {
-    vol.fromJSON({
-      'foo.ts': `import { datadog } from 'datadog-lambda-js';
+    vol.fromJSON(
+      {
+        'foo.ts': `import { datadog } from 'datadog-lambda-js';
 `,
-      'serverless.yml': `custom:
+        'serverless.yml': `custom:
   esbuild:
     bundle: true
     external:
@@ -1138,7 +1140,9 @@ custom:
   datadog:
     addLayers: false
 `,
-    });
+      },
+      process.cwd(),
+    );
 
     await expect(
       migrateLambdas({
@@ -1167,8 +1171,61 @@ custom:
 
         datadog:
           addLayers: false
+      ",
+      }
+    `);
+  });
 
-          redirectHandlers: false
+  it('does not disable handler redirection or inject dd-trace for serverless Datadog lambdas', async () => {
+    vol.fromJSON(
+      {
+        'foo.ts': `import { datadog } from 'datadog-lambda-js';
+`,
+        'serverless.yml': `provider:
+  environment:
+    NODE_OPTIONS: '--enable-source-maps'
+custom:
+  esbuild:
+    bundle: true
+    external:
+      - 'foo'
+  datadog:
+    addLayers: false
+`,
+      },
+      process.cwd(),
+    );
+
+    await expect(
+      migrateLambdas({
+        ...baseArgs,
+        mode: 'format',
+      }),
+    ).resolves.toEqual({
+      result: 'apply',
+    } satisfies PatchReturnType);
+    expect(volToJson()).toMatchInlineSnapshot(`
+      {
+        "foo.ts": "import { datadog } from 'datadog-lambda-js';
+      ",
+        "serverless.yml": "provider:
+        environment:
+          NODE_OPTIONS: '--enable-source-maps'
+      custom:
+        esbuild:
+          bundle: true
+          external:
+            - pino
+            - 'foo'
+          conditions:
+            - module
+
+          mainFields:
+            - module
+            - main
+
+        datadog:
+          addLayers: false
       ",
       }
     `);

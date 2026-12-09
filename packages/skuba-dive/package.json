@@ -7,14 +7,20 @@
   "bugs": {
     "url": "https://github.com/seek-oss/skuba/issues"
   },
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/seek-oss/skuba.git",
     "directory": "packages/skuba-dive"
   },
-  "license": "MIT",
-  "sideEffects": false,
+  "files": [
+    "lib"
+  ],
   "type": "module",
+  "sideEffects": false,
+  "main": "./lib/index.cjs",
+  "module": "./lib/index.mjs",
+  "types": "./lib/index.d.cts",
   "exports": {
     ".": {
       "@seek/skuba/source": "./src/index.ts",
@@ -22,24 +28,6 @@
       "require": "./lib/index.cjs"
     },
     "./package.json": "./package.json"
-  },
-  "main": "./lib/index.cjs",
-  "module": "./lib/index.mjs",
-  "types": "./lib/index.d.cts",
-  "files": [
-    "lib"
-  ],
-  "scripts": {
-    "build": "pnpm skuba build-package",
-    "format": "pnpm skuba format",
-    "lint": "pnpm skuba lint",
-    "prepack": "pnpm build",
-    "skuba": "node ../../lib/skuba",
-    "test": "pnpm skuba test",
-    "test:ci": "pnpm skuba test --coverage"
-  },
-  "engines": {
-    "node": ">=22.14.0"
   },
   "publishConfig": {
     "exports": {
@@ -50,10 +38,22 @@
       "./package.json": "./package.json"
     }
   },
+  "scripts": {
+    "build": "pnpm skuba build-package",
+    "format": "pnpm skuba format",
+    "lint": "pnpm skuba lint",
+    "prepack": "pnpm build",
+    "skuba": "node ../../lib/skuba",
+    "test": "pnpm skuba test",
+    "test:ci": "pnpm skuba test --coverage"
+  },
+  "engines": {
+    "node": ">=24.11.0"
+  },
   "skuba": {
     "entryPoint": "src/index.ts",
     "template": "oss-npm-package",
     "type": "package",
-    "version": "16.0.0"
+    "version": "16.5.0"
   }
 }

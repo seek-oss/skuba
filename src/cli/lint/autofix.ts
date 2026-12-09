@@ -1,5 +1,10 @@
 import { inspect } from 'util';
 
+import * as Buildkite from '@skuba-lib/api/buildkite';
+import * as Git from '@skuba-lib/api/git';
+import * as GitHub from '@skuba-lib/api/github';
+import fs from 'fs-extra';
+import git from 'isomorphic-git';
 import { simpleGit } from 'simple-git';
 
 import { isCiEnv } from '../../utils/env.js';
@@ -7,15 +12,16 @@ import { createLogger, log } from '../../utils/logging.js';
 import { hasNpmrcSecret } from '../../utils/npmrc.js';
 import { throwOnTimeout } from '../../utils/wait.js';
 import { runESLint } from '../adapter/eslint.js';
-import { runPrettier } from '../adapter/prettier.js';
+import { runOxfmt } from '../adapter/oxfmt.js';
 import { createDestinationFileReader } from '../configure/analysis/project.js';
 
 import { internalLint } from './internal.js';
 import type { Input } from './types.js';
 
-import * as Buildkite from '@skuba-lib/api/buildkite';
-import * as Git from '@skuba-lib/api/git';
-import * as GitHub from '@skuba-lib/api/github';
+export const RENOVATE_AUTHOR = {
+  name: 'renovate[bot]',
+  email: '29139614+renovate[bot]@users.noreply.github.com',
+};
 
 const RENOVATE_DEFAULT_PREFIX = 'renovate';
 
@@ -28,16 +34,20 @@ export const AUTOFIX_IGNORE_FILES_BASE: Git.ChangedFile[] = [
   },
 ];
 
-export const AUTOFIX_IGNORE_FILES_NPMRC: Git.ChangedFile[] = [
-  {
-    path: '.npmrc',
-    state: 'added',
-  },
-  {
-    path: '.npmrc',
-    state: 'modified',
-  },
-];
+const isNpmrc = (path: string): boolean =>
+  path === '.npmrc' || path.endsWith('/.npmrc');
+
+/**
+ * - `renovate-skuba-0.x-lockfile`
+ * - `renovate/skuba-9000.x-lockfile`
+ */
+const LOCKFILE_BRANCH_PATTERN = /^renovate[\/-].+-lockfile$/;
+
+const isManagedLockfile = (path: string): boolean =>
+  path.endsWith('/pnpm-lock.yaml') ||
+  path === 'pnpm-lock.yaml' ||
+  path.endsWith('/yarn.lock') ||
+  path === 'yarn.lock';
 
 const shouldPush = async ({
   currentBranch,
@@ -97,23 +107,155 @@ const shouldPush = async ({
   return true;
 };
 
-const getIgnores = async (dir: string): Promise<Git.ChangedFile[]> => {
-  const contents = await createDestinationFileReader(dir)('.npmrc');
+const createAutofixIgnore = async ({
+  currentBranch,
+  dir,
+}: {
+  currentBranch?: string;
+  dir: string;
+}): Promise<Git.ChangedFile[] | false> => {
+  const gitRoot = await Git.findRoot({ dir });
 
-  // If an .npmrc has secrets, we need to ignore it
-  if (hasNpmrcSecret(contents ?? '')) {
-    return [...AUTOFIX_IGNORE_FILES_BASE, ...AUTOFIX_IGNORE_FILES_NPMRC];
+  const unsafeChangedFiles = await Git.getChangedFiles({
+    dir,
+    ignore: AUTOFIX_IGNORE_FILES_BASE,
+  });
+
+  const npmrcSecretIgnores = await getNpmrcSecretIgnores(
+    gitRoot ?? dir,
+    unsafeChangedFiles,
+  );
+
+  const ignore = [...AUTOFIX_IGNORE_FILES_BASE, ...npmrcSecretIgnores];
+
+  // Exclude secret-bearing `.npmrc` files so the lockfile-only check below
+  // compares against the set of files we'd actually commit. Without this, a
+  // Renovate branch with both a lockfile change and an ignored `.npmrc` would
+  // fail the `lockfileChanges.length === changedFiles.length` short circuit.
+  const changedFiles = unsafeChangedFiles.filter(
+    (file) =>
+      !npmrcSecretIgnores.some(
+        (i) => i.path === file.path && i.state === file.state,
+      ),
+  );
+
+  const lockfileChanges = changedFiles.filter((file) =>
+    isManagedLockfile(file.path),
+  );
+
+  if (
+    lockfileChanges.length &&
+    (await isRenovateLockfileUpdate({ currentBranch, dir }))
+  ) {
+    log.warn(
+      'Renovate appears to be performing lock file updates on this branch. The following autofixes have been skipped to avoid an infinite loop:',
+    );
+    lockfileChanges.forEach((file) => log.subtle(`- ${file.path}`));
+
+    return lockfileChanges.length === changedFiles.length
+      ? false
+      : [...ignore, ...lockfileChanges];
   }
 
-  return AUTOFIX_IGNORE_FILES_BASE;
+  return ignore;
+};
+
+const isRenovateLockfileUpdateInGit = async (
+  dir: string,
+): Promise<boolean | null> => {
+  const [headResult] = await git.log({ depth: 1, dir, fs });
+  if (!headResult) {
+    return null;
+  }
+
+  // Check whether the head commit was authored by Renovate.
+  // This likely isn't perfect when there are timing issues and/or another bot
+  // commits over Renovate, but even if the guard doesn't trigger on the first
+  // iteration, it should eventually break the loop.
+  if (
+    headResult.commit.author.name !== RENOVATE_AUTHOR.name ||
+    headResult.commit.author.email !== RENOVATE_AUTHOR.email
+  ) {
+    return false;
+  }
+
+  // Check whether the head commit only touched lockfile(s).
+  // We're assuming that Renovate will rebase less aggressively when other
+  // changes are present given we haven't seen this death spiral in repos that
+  // pin `skuba` and hence receive updates to both `package.json` and lockfile.
+  // https://github.com/renovatebot/renovate/blob/a0df771195a2911c7bba29d51982c2f763ebdb9e/lib/modules/manager/npm/post-update/index.ts#L662
+  const changedFiles = await Git.getChangedFiles({
+    dir,
+    dst: 'HEAD',
+  });
+  if (
+    changedFiles.length &&
+    changedFiles.every((file) => isManagedLockfile(file.path))
+  ) {
+    return true;
+  }
+
+  return false;
+};
+
+const isRenovateLockfileUpdate = async ({
+  currentBranch,
+  dir,
+}: {
+  currentBranch?: string;
+  dir: string;
+}): Promise<boolean> => {
+  try {
+    // Try to inspect head commit via Git first
+    const result = await isRenovateLockfileUpdateInGit(dir);
+
+    if (result !== null) {
+      return result;
+    }
+  } catch (err) {
+    log.warn(
+      'Renovate autofix guard failed to inspect head commit, falling back to branch name match.',
+    );
+    log.subtle(inspect(err));
+  }
+
+  // Fallback to branch name match
+  if (currentBranch && LOCKFILE_BRANCH_PATTERN.test(currentBranch)) {
+    return true;
+  }
+
+  return false;
+};
+
+const getNpmrcSecretIgnores = async (
+  gitRoot: string,
+  changedFiles: Git.ChangedFile[],
+): Promise<Git.ChangedFile[]> => {
+  const readFile = createDestinationFileReader(gitRoot);
+
+  const npmrcChanges = changedFiles.filter((file) => isNpmrc(file.path));
+
+  const results = await Promise.all(
+    npmrcChanges.map(async (file) =>
+      hasNpmrcSecret((await readFile(file.path)) ?? '') ? file : null,
+    ),
+  );
+
+  return results.filter((file) => file !== null);
 };
 
 interface AutofixParameters {
   debug: Input['debug'];
 
   eslint: boolean;
-  prettier: boolean;
+  oxfmt: boolean;
   internal: boolean;
+
+  /**
+   * The working tree already contains changes that should be committed, such
+   * as an upgrade applied before lint. Push them even when lint is clean.
+   */
+  pendingChanges?: boolean;
 
   eslintConfigFile?: string;
 }
@@ -121,7 +263,14 @@ interface AutofixParameters {
 export const autofix = async (params: AutofixParameters): Promise<void> => {
   const dir = process.cwd();
 
-  if (!params.eslint && !params.prettier && !params.internal) {
+  const rerunTools = params.eslint || params.oxfmt || params.internal;
+
+  if (!rerunTools && !params.pendingChanges) {
+    return;
+  }
+
+  if (isCiEnv() && !(await Git.findRoot({ dir }))) {
+    log.warn('Autofix skipped because no .git directory was found.');
     return;
   }
 
@@ -137,29 +286,38 @@ export const autofix = async (params: AutofixParameters): Promise<void> => {
   try {
     log.newline();
 
-    log.warn(
-      `Attempting to autofix issues (${[
-        params.internal ? 'skuba' : undefined,
-        params.internal || params.eslint ? 'ESLint' : undefined,
-        'Prettier', // Prettier is always run
-      ]
-        .filter((s) => s !== undefined)
-        .join(', ')})...`,
-    );
+    if (rerunTools) {
+      log.warn(
+        `Attempting to autofix issues (${[
+          params.internal ? 'skuba' : undefined,
+          params.internal || params.eslint ? 'ESLint' : undefined,
+          'Oxfmt', // Oxfmt is always run
+        ]
+          .filter((s) => s !== undefined)
+          .join(', ')})...`,
+      );
 
-    const logger = createLogger({ debug: params.debug });
+      const logger = createLogger({ debug: params.debug });
 
-    if (params.internal) {
-      await internalLint('format');
+      if (params.internal) {
+        await internalLint('format');
+      }
+
+      if (params.internal || params.eslint) {
+        await runESLint('format', logger, params.eslintConfigFile);
+      }
+
+      // Unconditionally re-run oxfmt; reaching here means we have pre-existing
+      // format violations or may have created new ones through ESLint/internal fixes.
+      await runOxfmt('format', logger);
+    } else {
+      log.warn('Pushing skuba upgrade...');
     }
 
-    if (params.internal || params.eslint) {
-      await runESLint('format', logger, params.eslintConfigFile);
+    const ignore = await createAutofixIgnore({ currentBranch, dir });
+    if (!ignore) {
+      return log.warn('No autofixes detected.');
     }
-
-    // Unconditionally re-run Prettier; reaching here means we have pre-existing
-    // format violations or may have created new ones through ESLint/internal fixes.
-    await runPrettier('format', logger);
 
     if (process.env.GITHUB_ACTIONS) {
       // GitHub runners have Git installed locally
@@ -167,7 +325,7 @@ export const autofix = async (params: AutofixParameters): Promise<void> => {
         dir,
         message: AUTOFIX_COMMIT_MESSAGE,
 
-        ignore: await getIgnores(dir),
+        ignore,
       });
 
       if (!ref) {
@@ -194,7 +352,7 @@ export const autofix = async (params: AutofixParameters): Promise<void> => {
         dir,
         messageHeadline: AUTOFIX_COMMIT_MESSAGE,
 
-        ignore: await getIgnores(dir),
+        ignore,
       }),
       { s: 30 },
     );

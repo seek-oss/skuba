@@ -19,6 +19,7 @@ import { tryMigrateLambdas } from './migrateLambdas.js';
 import { tryMigrateVocab } from './migrateVocab.js';
 import { tryPatchInstrumentation } from './patchInstrumentation.js';
 import { rewriteGlobalVars } from './rewriteGlobalVars.js';
+import { tryUpgradeDatadogLambda } from './upgradeDatadogLambda.js';
 import { tryUpgradeSkubaDive } from './upgradeSkubaDive.js';
 import { migrateToVitest } from './vitest/vitest.js';
 
@@ -58,6 +59,10 @@ const patches: Patch[] = [
     description: 'Migrate Lambdas to ESM',
   },
   {
+    apply: tryUpgradeDatadogLambda,
+    description: 'Upgrade datadog-lambda-js to the ESM-compatible release',
+  },
+  {
     apply: tryMigrateDockerfileRequires,
     description: 'Migrate Dockerfiles to replace --require with --import',
   },
@@ -78,7 +83,7 @@ const patches: Patch[] = [
 
 export const migrateToESM = async (opts: {
   mode: 'lint' | 'format';
-  packageManager?: PackageManagerConfig;
+  packageManager?: Pick<PackageManagerConfig, 'command'>;
 }): Promise<PatchReturnType> => {
   const { mode } = opts;
 

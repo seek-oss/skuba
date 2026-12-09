@@ -1,8 +1,9 @@
 import crypto from 'crypto';
 import path from 'path';
 import stream from 'stream';
-import { inspect } from 'util';
+import { inspect, stripVTControlCharacters as stripAnsi } from 'util';
 
+import * as Buildkite from '@skuba-lib/api/buildkite';
 import fs from 'fs-extra';
 import git from 'isomorphic-git';
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest';
@@ -13,8 +14,6 @@ import { getSkubaVersion } from '../../utils/version.js';
 import { refreshConfigFiles } from './internalLints/refreshConfigFiles.js';
 
 import { lint } from './index.js';
-
-import * as Buildkite from '@skuba-lib/api/buildkite';
 
 vi.setConfig({
   testTimeout: 30_000,
@@ -27,11 +26,11 @@ vi.mock('@skuba-lib/api/buildkite', async () => ({
 }));
 
 beforeAll(() => {
-  process.env.SKUBA_INT_TEST = 'true';
+  vi.stubEnv('SKUBA_INT_TEST', 'true');
 });
 
 afterAll(() => {
-  delete process.env.SKUBA_INT_TEST;
+  vi.unstubAllEnvs();
 });
 
 const buildkiteAnnotate = vi.mocked(Buildkite.annotate).mockResolvedValue();
@@ -67,31 +66,32 @@ const TEMP_PATH = path.join(
 );
 
 const stdout = (randomMatcher: RegExp) => {
-  const result = stdoutMock.mock.calls
-    .flat(1)
-    .join('')
-    .replace(/ in [\d\.]+s\./g, ' in <random>s.')
-    .replace(
-      /tsc      │ Lines of ([^:]+):[ ]+\d+/g,
-      'tsc      │ Lines of $1: <random>',
-    )
-    .replace(
-      /tsc      │ Nodes of ([^:]+):[ ]+\d+/g,
-      'tsc      │ Nodes of $1: <random>',
-    )
-    .replace(
-      /tsc      │ (Files|Identifiers|Symbols|Types|Instantiations|Memory used):[ ]+\d+/g,
-      'tsc      │ $1: <random>',
-    )
-    .replace(
-      /tsc      │ (.+) cache size:[ ]+\d+/g,
-      'tsc      │ $1 cache size: <random>',
-    )
-    .replace(
-      /tsc      │ (.+) time:[ ]+[\d\.]+s/g,
-      'tsc      │ $1 time: <random>s',
-    )
-    .replace(randomMatcher, '<random>');
+  const result = stripAnsi(
+    stdoutMock.mock.calls
+      .flat(1)
+      .join('')
+      .replace(/ in [\d\.]+s\./g, ' in <random>s.')
+      .replace(
+        /(tsc\s+│) Lines of ([^:]+):[ ]+\d+/g,
+        '$1 Lines of $2: <random>',
+      )
+      .replace(
+        /(tsc\s+│) Nodes of ([^:]+):[ ]+\d+/g,
+        '$1 Nodes of $2: <random>',
+      )
+      .replace(
+        /(tsc\s+│) (Files|Identifiers|Symbols|Types|Instantiations|Memory used):[ ]+\d+/g,
+        '$1 $2: <random>',
+      )
+      .replace(
+        /(tsc\s+│) (.+) cache size:[ ]+\d+/g,
+        '$1 $2 cache size: <random>',
+      )
+      .replace(/(tsc\s+│) (.+) time:[ ]+[\d\.]+s/g, '$1 $2 time: <random>s')
+      .replace(/\d+ms/g, '<ms>ms')
+      .replace(/\d+ threads/g, '<n> threads')
+      .replace(randomMatcher, '<random>'),
+  );
 
   return `\n${result}`;
 };
@@ -111,9 +111,9 @@ const prepareTempDirectory = async (baseDir: string, tempDir: string) => {
 const originalCwd = process.cwd();
 
 beforeAll(() => {
-  delete process.env.BUILDKITE;
-  delete process.env.CI;
-  delete process.env.GITHUB_ACTIONS;
+  vi.stubEnv('BUILDKITE', undefined);
+  vi.stubEnv('CI', undefined);
+  vi.stubEnv('GITHUB_ACTIONS', undefined);
 });
 
 beforeEach(() => {
@@ -175,10 +175,10 @@ test.each`
   expect(
     buildkiteAnnotate.mock.calls.map(
       ([markdown, opts]) =>
-        `\nOptions: ${inspect(opts)}\n\n${markdown.replace(
-          tempDirRegex,
-          '<random>',
-        )}\n`,
+        `\nOptions: ${inspect(opts)}\n\n${stripAnsi(markdown)
+          .replace(tempDirRegex, '<random>')
+          .replace(/\d+ms/g, '<ms>ms')
+          .replace(/\d+ threads/g, '<n> threads')}\n`,
     ),
   ).toMatchSnapshot();
 

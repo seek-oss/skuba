@@ -1,6 +1,4 @@
 # managed by skuba
-.npmrc
-
 .idea/*
 .vscode/*
 !.vscode/extensions.json
@@ -17,7 +15,7 @@ node_modules*/
 
 .DS_Store
 .eslintcache
-.pnpm-debug.log
+.pnpm-*
 *.tgz
 *.tsbuildinfo
 npm-debug.log

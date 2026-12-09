@@ -2,9 +2,9 @@ import path from 'path';
 import { inspect } from 'util';
 
 import { type Edit, type SgNode, parseAsync } from '@ast-grep/napi';
-import fg from 'fast-glob';
 import fs from 'fs-extra';
 
+import { globFiles } from '../../../../../../utils/glob.js';
 import { log } from '../../../../../../utils/logging.js';
 import type { PatchFunction, PatchReturnType } from '../../index.js';
 import { removeNodeWithComma } from '../15.2.0/migrateTsdown.js';
@@ -48,17 +48,17 @@ const removeUnbundleFieldEdits = (node: SgNode): Edit[] => {
 };
 
 const packageShipsTranslations = async (packageDir: string) => {
-  const translations = await fg(['**/.vocab/**'], {
+  const translations = await globFiles(['**/.vocab/**'], {
     cwd: packageDir,
-    ignore: ['**/.git', '**/node_modules'],
+    exclude: ['**/.git', '**/node_modules'],
   });
   return translations.length > 0;
 };
 
 const packageShipsCss = async (packageDir: string) => {
-  const cssFiles = await fg(['**/*.css'], {
+  const cssFiles = await globFiles(['**/*.css'], {
     cwd: packageDir,
-    ignore: ['**/.git', '**/node_modules'],
+    exclude: ['**/.git', '**/node_modules'],
   });
   return cssFiles.length > 0;
 };
@@ -72,9 +72,12 @@ type Config =
 export const patchTsdownUnbundle: PatchFunction = async ({
   mode,
 }): Promise<PatchReturnType> => {
-  const tsdownFiles = await fg(['**/tsdown.config.{ts,js,mjs,mts,cts}'], {
-    ignore: ['**/.git', '**/node_modules'],
-  });
+  const tsdownFiles = await globFiles(
+    ['**/tsdown.config.{ts,js,mjs,mts,cts}'],
+    {
+      exclude: ['**/.git', '**/node_modules'],
+    },
+  );
 
   if (tsdownFiles.length === 0) {
     return {

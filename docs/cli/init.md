@@ -10,9 +10,6 @@ nav_order: 1
 **skuba** can guide you through an interactive prompt to initialise a new directory and Git repository for your project.
 It includes a set of starter [templates] that reflect the typical components of a core SEEK service.
 
-If you are looking to bootstrap an existing project,
-see [`skuba configure`].
-
 ---
 
 ## skuba init
@@ -23,9 +20,11 @@ Creates a new local project from a starter [template].
 and only requires a connection to the public npm registry.
 Most of its built-in templates start you off with a [Buildkite pipeline] that should be ready to go once you push your repository to GitHub and configure Buildkite.
 
-| Option    | Description                 |
-| :-------- | :-------------------------- |
-| `--debug` | Enable debug console output |
+| Option              | Description                                      |
+| :------------------ | :----------------------------------------------- |
+| `--debug`           | Enable debug console output                      |
+| `--non-interactive` | Read JSON config from stdin instead of prompting |
+| `--help`, `-h`      | Show help for the command                        |
 
 ### Interactive walkthrough
 
@@ -56,12 +55,8 @@ You're now presented with a selection of templates:
 
 ```shell
 ? Select a template:
-  express-rest-api
 ❯ greeter
-  koa-rest-api
-  lambda-sqs-worker-cdk
   oss-npm-package
-  private-npm-package
   github →
   seek →
   local →
@@ -81,7 +76,7 @@ This template uses the following information:
   yes
 ❯ no
 
-Resume this later with pnpm exec skuba configure.
+Templating has been skipped. Resume it later by running skuba init in the new directory.
 ```
 
 `skuba init` will take a while to install some initial dependencies,
@@ -99,10 +94,49 @@ git push --set-upstream origin main
 
 You can now proceed to the [next steps](#next-steps).
 
-### Unattended execution
+### Adding to an existing repository
+
+If you run `skuba init` from inside an existing pnpm workspace (detected via a
+root `pnpm-workspace.yaml`), it offers to scaffold the new project as an
+additional workspace project rather than a standalone repository. Any template
+works in this mode, whether it's a package or an application such as a Lambda
+worker or an API. Because detection is based on your location, `skuba init` asks
+you to confirm before switching modes; the prompt defaults to `No`, so press
+Enter (or answer `No`) to create a standalone repository instead.
+
+Yarn/npm workspaces and plain Git repositories are not offered this mode and
+keep the standalone behaviour.
+
+This mode asks for a project name and a project directory relative to the
+workspace root. `repoName` keeps naming the repository that hosts the project.
+
+In this mode `skuba init`:
+
+- Skips `git init`, remote configuration and the `git push --set-upstream`
+  guidance; the existing repository is reused.
+- Leaves configuration that the workspace root owns in place rather than
+  duplicating it into the project: `.gitignore`, `.prettierignore`,
+  `.prettierrc.js`, `eslint.config.js`, `.dockerignore`, `.npmrc`, `.nvmrc`,
+  Renovate config, and the `.github` and `.vscode` directories.
+- Registers the project in the root `pnpm-workspace.yaml` when it isn't already
+  matched by an existing glob, and installs dependencies against the root
+  lockfile. The edit is applied through the file's syntax tree, so surrounding
+  keys, comments and formatting are preserved. Only pnpm workspaces are
+  supported in this mode.
+- Answers the template field that names the project—`serviceName` for services
+  and `moduleName` for packages—from the project name instead of asking for it
+  twice. Where a template validates the field, such as `private-npm-package`
+  requiring an `@seek/` scope, the project name pre-fills the prompt rather than
+  replacing it.
+- Commits just the new project's files.
+
+Running `skuba init` outside of a repository (or answering `No` to the prompt)
+keeps the standalone behaviour described above.
+
+### Non-interactive execution
 
 `skuba init` is interactive by default.
-For unattended execution, pipe in JSON:
+For non-interactive execution, pipe in JSON:
 
 ```shell
 skuba init << EOF
@@ -113,12 +147,18 @@ skuba init << EOF
     "ownerName": "my-org/my-team",
     "prodBuildkiteQueueName": "123456789012:cicd",
     "platformName": "arm64",
-    "repoName": "tmp-greeter"
+    "repoName": "tmp-greeter",
+    "defaultBranch": "main"
   },
   "templateName": "greeter"
 }
 EOF
 ```
+
+`skuba init` reads this JSON automatically when stdin is not a TTY.
+
+Pass `--non-interactive` to require piped input and never fall back to an interactive prompt.
+If stdin is a TTY, `skuba init --non-interactive` prints the expected JSON Schema and exits instead of prompting.
 
 --
 
@@ -161,16 +201,15 @@ Familiarise yourself with the directory structure that **skuba** has created:
 ├── .dockerignore
 ├── .gitignore
 ├── .nvmrc
-├── .prettierignore
-├── .prettierrc.js
 ├── Dockerfile
 ├── eslint.config.js
+├── oxfmt.config.ts
 ├── README.md
 ├── docker-compose.yml
-├── jest.config.js
-├── jest.setup.ts
+├── vitest.config.ts
 ├── package.json
 ├── pnpm-lock.yaml
+├── pnpm-workspace.yaml
 ├── skuba.template.js
 ├── tsconfig.build.json
 ├── tsconfig.json
@@ -197,21 +236,20 @@ skuba lint
 
 If you skipped templating earlier,
 [`skuba lint`] will complain that you haven't finished it.
-
-Once you're ready, run [`skuba configure`]:
+Resume templating by re-running `skuba init` from inside the project directory:
 
 ```shell
-skuba configure
+cd my-repo
+skuba init
 ```
 
-You can grep your directory for the values you enter to figure out where they are used,
-and you can always change them later.
+It detects the leftover `skuba.template.js`, prompts for the fields you skipped,
+fills in the placeholder values across your project, and removes `skuba.template.js`.
 
 ### README checklist
 
 Each built-in template has a `README.md` that contains a checklist of next steps to take your project to production.
 
-[`skuba configure`]: ./configure.md#skuba-configure
 [`skuba lint`]: ./lint.md#skuba-lint
 [buildkite pipeline]: https://buildkite.com/docs/pipelines/defining-steps
 [cli]: ./index.md

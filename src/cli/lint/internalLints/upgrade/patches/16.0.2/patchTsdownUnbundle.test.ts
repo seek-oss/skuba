@@ -1,6 +1,6 @@
-import memfs, { vol } from 'memfs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import memfs, { vol } from '../../../../../../testing/memfs.js';
 import { log } from '../../../../../../utils/logging.js';
 import { configForPackageManager } from '../../../../../../utils/packageManager.js';
 import type { PatchConfig, PatchReturnType } from '../../index.js';
@@ -15,16 +15,8 @@ vi.mock('../../../../../../utils/exec.js', () => ({
 }));
 
 vi.mock('fs-extra', () => ({
-  default: memfs.fs,
-  ...memfs.fs,
-}));
-
-vi.mock('fast-glob', () => ({
-  default: async (pat: any, opts: any) => {
-    const actualFastGlob =
-      await vi.importActual<typeof import('fast-glob')>('fast-glob');
-    return actualFastGlob.glob(pat, { ...opts, fs: memfs });
-  },
+  default: memfs,
+  ...memfs,
 }));
 
 vi.mock('../../../../../../utils/logging.js', () => ({
@@ -458,7 +450,7 @@ export default defineConfig({
       'tsdown.config.ts': 'any content',
     });
 
-    vi.spyOn(memfs.fs.promises, 'readFile').mockRejectedValueOnce(
+    vi.spyOn(memfs.promises, 'readFile').mockRejectedValueOnce(
       new Error('disk read failure'),
     );
 

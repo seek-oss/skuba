@@ -16,6 +16,7 @@ export const lint = async (
   args = process.argv.slice(2),
   tscWriteable: Writable | undefined = undefined,
   workerThreads = true,
+  options: { pendingChanges?: boolean } = {},
 ) => {
   const opts: Input = {
     debug: hasDebugFlag(args),
@@ -24,12 +25,12 @@ export const lint = async (
     workerThreads,
   };
 
-  const { eslint, prettier, tscOk, tscOutputStream } = await externalLint(opts);
+  const { eslint, oxfmt, tscOk, tscOutputStream } = await externalLint(opts);
   const internal = await internalLint('lint', opts);
 
   try {
     await throwOnTimeout(
-      createAnnotations(internal, eslint, prettier, tscOk, tscOutputStream),
+      createAnnotations(internal, eslint, oxfmt, tscOk, tscOutputStream),
       { s: 30 },
     );
   } catch (err) {
@@ -37,19 +38,19 @@ export const lint = async (
     log.subtle(inspect(err));
   }
 
-  if (!internal.ok || !eslint.ok || !prettier.ok || !tscOk) {
+  if (!internal.ok || !eslint.ok || !oxfmt.ok || !tscOk) {
     process.exitCode = 1;
 
     const tools = [
       ...(internal.ok ? [] : ['skuba']),
       ...(eslint.ok ? [] : ['ESLint']),
-      ...(prettier.ok ? [] : ['Prettier']),
+      ...(oxfmt.ok ? [] : ['Oxfmt']),
       ...(tscOk ? [] : ['tsc']),
     ];
 
     log.err(`${tools.join(', ')} found issues that require triage.`);
 
-    if (internal.fixable || eslint.fixable || !prettier.ok) {
+    if (internal.fixable || eslint.fixable || !oxfmt.ok) {
       const packageManager = await detectPackageManager();
       log.newline();
       log.warn(
@@ -63,7 +64,10 @@ export const lint = async (
   await autofix({
     debug: opts.debug,
     eslint: eslint.fixable,
-    prettier: !prettier.ok,
+    oxfmt: !oxfmt.ok,
     internal: internal.fixable,
+    // An upgrade may already have written patches. Push them even when this
+    // lint run is clean, which is when autofix would otherwise return early.
+    pendingChanges: options.pendingChanges,
   });
 };

@@ -1,13 +1,17 @@
+import { join } from 'path';
 import { inspect } from 'util';
 
-import fg from 'fast-glob';
 import fs from 'fs-extra';
 import { coerce, lt } from 'semver';
 
+import { globFiles } from '../../../utils/glob.js';
 import { log } from '../../../utils/logging.js';
 import { createDestinationFileReader } from '../../configure/analysis/project.js';
 
 import { isLikelyPackage } from './checks.js';
+import { upgradeContainerImages } from './containerImages.js';
+import { upgradeDatadogNodeLayerVersion } from './datadogLayer.js';
+import { type LibChanges, patchTsconfigLib } from './tsconfigLib.js';
 import { tryUpgradeInfraPackages } from './upgrade.js';
 
 type FileSelector =
@@ -47,34 +51,6 @@ const subPatches = ({
       },
     },
   },
-  {
-    type: 'nodejs',
-    files: '**/Dockerfile*',
-
-    regex: () =>
-      /^FROM(.*) (public.ecr.aws\/docker\/library\/)?node:([0-9]+(?:\.[0-9]+(?:\.[0-9]+)?)?)(-[a-z0-9]+)?(@sha256:[a-f0-9]{64})?( .*)?$/gm,
-    replace: {
-      default: {
-        captureGroup: 3,
-        string: `FROM$1 $2node:${nodeVersion}$4$6`,
-        version: nodeVersion,
-      },
-    },
-  },
-  {
-    type: 'nodejs',
-    files: '**/Dockerfile*',
-    regex: () =>
-      /^FROM(.*) gcr.io\/distroless\/nodejs(\d+)-debian(\d+)(@sha256:[a-f0-9]{64})?(\.[^- \n]+)?(-[^ \n]+)?( .+|)$/gm,
-    replace: {
-      default: {
-        captureGroup: 2,
-        string: `FROM$1 gcr.io/distroless/nodejs${nodeVersion}-debian$3$6$7`,
-        version: nodeVersion,
-      },
-    },
-  },
-
   {
     type: 'nodejs',
     files: '**/serverless*.y*ml',
@@ -138,19 +114,6 @@ const subPatches = ({
 
   {
     type: 'nodejs',
-    files: '**/.buildkite/*',
-    regex: () =>
-      /(image: )(public.ecr.aws\/docker\/library\/)?(node:)([0-9.]+)(\.[^- \n]+)?(-[^ \n]+)?$/gm,
-    replace: {
-      default: {
-        captureGroup: 4,
-        string: `$1$2$3${nodeVersion}$5$6`,
-        version: nodeVersion,
-      },
-    },
-  },
-  {
-    type: 'nodejs',
     files: '.node-version*',
     regex: () => /(\d+(?:\.\d+)*)/g,
     replace: {
@@ -181,20 +144,6 @@ const subPatches = ({
     },
   },
   {
-    type: 'nodejs',
-    files: '**/docker-compose*.y*ml',
-    regex: () =>
-      /(image: )(public.ecr.aws\/docker\/library\/)?(node:)([0-9.]+)(\.[^- \n]+)?(-[^ \n]+)?$/gm,
-
-    replace: {
-      default: {
-        captureGroup: 4,
-        string: `$1$2$3${nodeVersion}$5$6`,
-        version: nodeVersion,
-      },
-    },
-  },
-  {
     type: 'ecmascript',
     files: '**/tsconfig*.json',
     regex: () => /("target":\s*")(ES\d+)"/gim,
@@ -211,23 +160,6 @@ const subPatches = ({
       },
     },
   },
-  {
-    type: 'ecmascript',
-    files: '**/tsconfig*.json',
-    regex: () => /("lib":\s*\[)([\S\s]*?)(ES\d+)([\S\s]*?)(\])/gim,
-    replace: {
-      package: {
-        string: `$1$2${packageECMAScriptVersion}$4$5`,
-        version: packageECMAScriptVersion,
-        captureGroup: 3,
-      },
-      default: {
-        string: `$1$2${ECMAScriptVersion}$4$5`,
-        version: ECMAScriptVersion,
-        captureGroup: 3,
-      },
-    },
-  },
 ];
 
 type Versions = {
@@ -235,7 +167,18 @@ type Versions = {
   ECMAScriptVersion: string;
   packageNodeVersion: string;
   packageECMAScriptVersion: string;
+  tsconfigLib?: {
+    default?: LibChanges;
+    package?: LibChanges;
+  };
+  /**
+   * The minimum Debian version for upgraded distroless images.
+   */
+  debianVersion?: string;
+  datadogNodeLayerVersion?: number;
 };
+
+export type NodeVersionPatch = (dir: string) => Promise<unknown>;
 
 const getTemplatedReplace = async (
   path: string,
@@ -258,9 +201,9 @@ const runSubPatch = async (dir: string, patch: SubPatch) => {
   const readFile = createDestinationFileReader(dir);
   const paths = patch.file
     ? [patch.file]
-    : await fg(patch.files ?? [], {
+    : await globFiles(patch.files ?? [], {
         cwd: dir,
-        ignore: ['**/node_modules/**'],
+        exclude: ['**/node_modules/**'],
       });
 
   await Promise.all(
@@ -329,9 +272,55 @@ const writePatchedContents = async ({
   await fs.promises.writeFile(path, modified);
 };
 
+const runTsconfigLibPatch = async (
+  dir: string,
+  { ECMAScriptVersion, packageECMAScriptVersion, tsconfigLib }: Versions,
+) => {
+  const readFile = createDestinationFileReader(dir);
+  const paths = await globFiles('**/tsconfig*.json', {
+    cwd: dir,
+    exclude: ['**/node_modules/**'],
+  });
+
+  await Promise.all(
+    paths.map(async (filePath) => {
+      const contents = await readFile(filePath);
+      if (!contents) {
+        return;
+      }
+
+      const fullPath = join(dir, filePath);
+
+      const options = (await isLikelyPackage(fullPath))
+        ? {
+            ...tsconfigLib?.package,
+            ECMAScriptVersion: packageECMAScriptVersion,
+          }
+        : { ...tsconfigLib?.default, ECMAScriptVersion };
+
+      const patched = await patchTsconfigLib(contents, options);
+
+      if (patched !== contents) {
+        await fs.promises.writeFile(fullPath, patched);
+      }
+    }),
+  );
+};
+
 const upgrade = async (versions: Versions, dir: string) => {
   for (const subPatch of subPatches(versions)) {
     await runSubPatch(dir, subPatch);
+  }
+
+  await upgradeContainerImages(dir, {
+    nodeVersion: versions.nodeVersion,
+    debianVersion: versions.debianVersion,
+  });
+
+  await runTsconfigLibPatch(dir, versions);
+
+  if (versions.datadogNodeLayerVersion) {
+    await upgradeDatadogNodeLayerVersion(dir, versions.datadogNodeLayerVersion);
   }
 };
 
@@ -341,13 +330,14 @@ export const nodeVersionMigration = async (
     ECMAScriptVersion,
     packageNodeVersion,
     packageECMAScriptVersion,
+    tsconfigLib,
+    debianVersion,
+    datadogNodeLayerVersion,
     infraPackages,
-  }: {
-    nodeVersion: string;
-    ECMAScriptVersion: string;
-    packageNodeVersion: string;
-    packageECMAScriptVersion: string;
+    patches = [],
+  }: Versions & {
     infraPackages: Array<{ name: string; version: string }>;
+    patches?: NodeVersionPatch[];
   },
   dir = process.cwd(),
 ) => {
@@ -363,9 +353,16 @@ export const nodeVersionMigration = async (
         ECMAScriptVersion,
         packageNodeVersion,
         packageECMAScriptVersion,
+        tsconfigLib,
+        debianVersion,
+        datadogNodeLayerVersion,
       },
       dir,
     );
+
+    for (const patch of patches) {
+      await patch(dir);
+    }
 
     log.ok(
       `Upgraded project to Node.js ${nodeVersion} and package targets to Node.js ${packageNodeVersion}`,

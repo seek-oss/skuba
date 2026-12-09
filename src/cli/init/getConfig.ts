@@ -1,16 +1,14 @@
 import { styleText } from 'node:util';
 import path from 'path';
 
-import { input } from '@inquirer/prompts';
+import { log as clackLog, note, spinner } from '@clack/prompts';
 import fs from 'fs-extra';
 
 import { copyFiles } from '../../utils/copy.js';
 import { isErrorWithCode } from '../../utils/error.js';
+import { pathExists } from '../../utils/fs.js';
 import { log } from '../../utils/logging.js';
-import {
-  DEFAULT_PACKAGE_MANAGER,
-  configForPackageManager,
-} from '../../utils/packageManager.js';
+import { DEFAULT_PACKAGE_MANAGER } from '../../utils/packageManager.js';
 import { getRandomPort } from '../../utils/port.js';
 import {
   TEMPLATE_CONFIG_FILENAME,
@@ -19,77 +17,45 @@ import {
   templateConfigSchema,
 } from '../../utils/template.js';
 
-import { downloadGitHubTemplate, downloadPrivateTemplate } from './git.js';
+import type { ExistingRepoDefaults } from './existingRepo.js';
 import {
-  BASE_PROMPT_PROPS,
+  downloadGitHubTemplate,
+  downloadPrivateTemplate,
+  listPrivateTemplates,
+} from './git.js';
+import {
   type BaseFields,
   type Choice,
   getGitPath,
   getLocalTemplatePath,
   getPrivateTemplateName,
   getTemplateName,
+  promptBaseFields,
+  runForm,
   shouldContinue,
 } from './prompts.js';
+import { readJSONFromStdIn } from './readJSONFromStdIn.js';
+import { seedProjectName } from './seedProjectName.js';
 import { type InitConfig, initConfigInputSchema } from './types.js';
 
-export const runForm = async <T = Record<string, string>>(props: {
-  choices: readonly Choice[];
-  message: string;
-  name: string;
-}): Promise<T> => {
-  const { message } = props;
-  log.plain(message);
-
-  const result: Record<string, string> = {};
-
-  for (const choice of props.choices) {
-    const inputValue = await input({
-      message: choice.message,
-      default: choice.initial,
-      validate: async (inputText: string) => {
-        if (
-          !inputText ||
-          inputText === '' ||
-          (inputText === choice.initial && !choice.allowInitial)
-        ) {
-          return 'Form is not complete';
-        }
-
-        return choice.validate?.(inputText) ?? true;
-      },
-    });
-
-    result[choice.name] = inputValue;
-  }
-
-  return result as T;
-};
-
 const confirmShouldContinue = async (choices: readonly Choice[]) => {
-  const fieldsList = choices.map((choice) => choice.message);
+  note(
+    choices.map((choice) => choice.message).join('\n'),
+    'This template uses the following information:',
+  );
 
-  log.newline();
-  log.plain('This template uses the following information:');
-  log.newline();
-  fieldsList.forEach((message) => log.subtle(`- ${message}`));
-
-  log.newline();
-  const result = await shouldContinue();
-
-  return result === 'yes';
+  return shouldContinue();
 };
 
 const createDirectory = async (dir: string) => {
-  try {
-    await fs.promises.mkdir(dir);
-  } catch (err) {
-    if (isErrorWithCode(err, 'EEXIST')) {
-      log.err(`The directory '${dir}' already exists.`);
-      process.exit(1);
-    }
-
-    throw err;
+  // A nested `destinationDir` such as `apps/my-worker` needs its parents
+  // created, which rules out relying on `mkdir` to report an existing directory.
+  if (await pathExists(dir)) {
+    log.err(`The directory '${dir}' already exists.`);
+    process.exit(1);
   }
+
+  await fs.promises.mkdir(dir, { recursive: true });
 };
 
 const cloneTemplate = async (
@@ -99,7 +65,6 @@ const cloneTemplate = async (
   const isGitHubTemplate = templateName.startsWith('github:');
   const isPrivateSeekTemplate = templateName.startsWith('seek:');
   const isLocalTemplate = templateName.startsWith('local:');
-  const isCustomTemplate = isGitHubTemplate || isPrivateSeekTemplate;
 
   if (isGitHubTemplate) {
     const gitHubPath = templateName.slice('github:'.length);
@@ -132,20 +97,7 @@ const cloneTemplate = async (
     });
   }
 
-  const templateConfig = await getTemplateConfig(
-    path.join(process.cwd(), destinationDir),
-  );
-
-  if (isCustomTemplate) {
-    log.newline();
-    log.warn(
-      'You may need to run',
-      log.bold(
-        `${configForPackageManager(templateConfig.packageManager).print.exec} skuba configure`,
-      ),
-      'once this is done.',
-    );
-  }
+  const templateConfig = await getTemplateConfig(path.resolve(destinationDir));
 
   return templateConfig;
 };
@@ -159,7 +111,19 @@ const selectTemplateName = async () => {
   }
 
   if (templateSelection === 'seek →') {
-    const privateName = await getPrivateTemplateName();
+    const s = spinner();
+    s.start('Fetching available templates from SEEK-Jobs/skuba-templates...');
+
+    let templates: string[];
+    try {
+      templates = await listPrivateTemplates();
+      s.stop('Fetched available templates from SEEK-Jobs/skuba-templates');
+    } catch (err) {
+      s.error('Failed to fetch templates from SEEK-Jobs/skuba-templates');
+      throw err;
+    }
+
+    const privateName = await getPrivateTemplateName(templates);
     return `seek:${privateName}`;
   }
 
@@ -201,11 +165,13 @@ export const getTemplateConfig = async (
   }
 };
 
-const baseToTemplateData = async ({
+export const baseToTemplateData = async ({
   ownerName,
   platformName,
+  projectName,
   repoName,
   defaultBranch,
+  renovatePreset,
 }: BaseFields) => {
   const [orgName, teamName] = ownerName.split('/');
 
@@ -218,8 +184,10 @@ const baseToTemplateData = async ({
   return {
     orgName,
     ownerName,
+    projectName,
     repoName,
     defaultBranch,
+    renovatePreset,
     // Use standalone username in `teamName` contexts
     teamName: teamName ?? orgName,
 
@@ -232,35 +200,42 @@ const baseToTemplateData = async ({
   };
 };
 
-export const configureFromPrompt = async (): Promise<InitConfig> => {
-  const { ownerName, platformName, repoName, defaultBranch } =
-    await runForm<BaseFields>(BASE_PROMPT_PROPS);
-  log.plain(styleText('cyan', repoName), 'by', styleText('cyan', ownerName));
+export const configureFromPrompt = async (
+  existingRepo?: ExistingRepoDefaults,
+): Promise<InitConfig> => {
+  const { destinationDir, ...baseFields } =
+    await promptBaseFields(existingRepo);
 
-  const templateData = await baseToTemplateData({
-    ownerName,
-    platformName,
-    repoName,
-    defaultBranch,
-  });
+  clackLog.info(
+    `${styleText('cyan', baseFields.projectName)} by ${styleText(
+      'cyan',
+      baseFields.ownerName,
+    )}`,
+  );
 
-  const destinationDir = repoName;
+  const templateData = await baseToTemplateData(baseFields);
 
   await createDirectory(destinationDir);
 
-  log.newline();
   const templateName = await selectTemplateName();
 
   const { entryPoint, fields, noSkip, packageManager, type } =
     await cloneTemplate(templateName, destinationDir);
 
-  if (fields.length === 0) {
+  // Only a workspace prompts for a project name of its own to pass on.
+  const { fields: remainingFields, answers: seededAnswers } = existingRepo
+    ? seedProjectName(fields, templateData.projectName)
+    : { fields, answers: {} };
+
+  const seededTemplateData = { ...templateData, ...seededAnswers };
+
+  if (remainingFields.length === 0) {
     return {
       destinationDir,
       entryPoint,
       packageManager,
       templateComplete: true,
-      templateData,
+      templateData: seededTemplateData,
       templateName,
       type,
     };
@@ -268,12 +243,11 @@ export const configureFromPrompt = async (): Promise<InitConfig> => {
 
   const shouldContinueWithTemplate = noSkip
     ? true
-    : await confirmShouldContinue(fields);
+    : await confirmShouldContinue(remainingFields);
 
   if (shouldContinueWithTemplate) {
-    log.newline();
     const customAnswers = await runForm({
-      choices: fields,
+      choices: remainingFields,
       message: styleText(
         'bold',
         `Complete ${styleText('cyan', templateName)}:`,
@@ -286,74 +260,40 @@ export const configureFromPrompt = async (): Promise<InitConfig> => {
       entryPoint,
       packageManager,
       templateComplete: true,
-      templateData: { ...templateData, ...customAnswers },
+      templateData: { ...seededTemplateData, ...customAnswers },
       templateName,
       type,
     };
   }
 
-  log.newline();
-  log.warn(
-    `Resume this later with ${styleText('bold', `${configForPackageManager(packageManager).print.exec} skuba configure`)}.`,
+  clackLog.warn(
+    `Templating has been skipped. Resume it later by running ${log.bold('skuba init')} in the new directory.`,
   );
 
-  const customAnswers = generatePlaceholders(fields);
+  const customAnswers = generatePlaceholders(remainingFields);
 
   return {
     destinationDir,
     entryPoint,
     packageManager,
     templateComplete: false,
-    templateData: { ...templateData, ...customAnswers },
+    templateData: { ...seededTemplateData, ...customAnswers },
     templateName,
     type,
   };
 };
 
-export const readJSONFromStdIn = async () => {
-  let text = '';
-
-  await new Promise((resolve) =>
-    process.stdin
-      .on('data', (chunk) => (text += chunk.toString()))
-      .once('end', resolve),
-  );
-
-  text = text.trim();
-
-  if (text === '') {
-    log.err('No data from stdin.');
-    process.exit(1);
-  }
-
-  let value: unknown;
-
-  try {
-    value = JSON.parse(text) as unknown;
-  } catch {
-    log.err('Invalid JSON from stdin.');
-    process.exit(1);
-  }
-
-  return value;
-};
-
 const configureFromPipe = async (): Promise<InitConfig> => {
-  const value = await readJSONFromStdIn();
+  const config = await readJSONFromStdIn(initConfigInputSchema);
+  const { destinationDir, templateComplete, templateName } = config;
 
-  const result = initConfigInputSchema.safeParse(value);
-
-  if (!result.success) {
-    log.err('Invalid data from stdin:');
-    log.err(result.error);
-    process.exit(1);
-  }
-
-  const { destinationDir, templateComplete, templateName } = result.data;
+  const projectName =
+    config.templateData.projectName ?? config.templateData.repoName;
 
   const templateData = {
-    ...(await baseToTemplateData(result.data.templateData)),
-    ...result.data.templateData,
+    ...(await baseToTemplateData({ ...config.templateData, projectName })),
+    ...config.templateData,
+    projectName,
   };
 
   await createDirectory(destinationDir);
@@ -364,11 +304,13 @@ const configureFromPipe = async (): Promise<InitConfig> => {
   if (!templateComplete) {
     if (noSkip) {
       log.err('Templating for', log.bold(templateName), 'cannot be skipped.');
+      // Remove the partially-created project; it's not salvageable
+      await fs.remove(destinationDir);
       process.exit(1);
     }
 
     return {
-      ...result.data,
+      ...config,
       entryPoint,
       packageManager,
       templateData: {
@@ -386,14 +328,37 @@ const configureFromPipe = async (): Promise<InitConfig> => {
   const missing = required.filter((name) => !provided.has(name));
 
   if (missing.length > 0) {
-    log.err('This template uses the following information:');
+    log.err(
+      'This template requires the following additional fields in',
+      `${log.bold('templateData')}:`,
+    );
     log.newline();
-    missing.forEach((name) => log.err(`- ${name}`));
+    for (const { name, message, initial } of fields) {
+      if (missing.includes(name)) {
+        log.err(`- ${log.bold(name)}`);
+        if (initial) {
+          log.err(`  ${message}`, log.dim(`(e.g. ${initial})`));
+        } else {
+          log.err(`  ${message}`);
+        }
+        log.newline();
+      }
+    }
+
+    log.err(
+      'Provide these fields, or set',
+      log.bold('templateComplete: false'),
+      'to scaffold them as placeholders and resume later by running',
+      log.bold('skuba init'),
+      'in the new directory.',
+    );
+
+    await fs.remove(destinationDir);
     process.exit(1);
   }
 
   return {
-    ...result.data,
+    ...config,
     entryPoint,
     packageManager,
     templateData,
@@ -401,5 +366,11 @@ const configureFromPipe = async (): Promise<InitConfig> => {
   };
 };
 
-export const getConfig = () =>
-  process.stdin.isTTY ? configureFromPrompt() : configureFromPipe();
+export const getConfig = ({
+  existingRepo,
+  nonInteractive,
+}: {
+  existingRepo?: ExistingRepoDefaults;
+  nonInteractive: boolean;
+}) =>
+  nonInteractive ? configureFromPipe() : configureFromPrompt(existingRepo);

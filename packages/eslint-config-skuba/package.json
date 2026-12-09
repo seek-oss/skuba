@@ -1,20 +1,26 @@
 {
   "name": "eslint-config-skuba",
-  "version": "9.1.0",
+  "version": "10.0.0",
   "private": false,
   "description": "ESLint config for skuba",
   "homepage": "https://github.com/seek-oss/skuba/tree/main/packages/eslint-config-skuba#readme",
   "bugs": {
     "url": "https://github.com/seek-oss/skuba/issues"
   },
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/seek-oss/skuba.git",
     "directory": "packages/eslint-config-skuba"
   },
-  "license": "MIT",
-  "sideEffects": false,
+  "files": [
+    "lib"
+  ],
   "type": "module",
+  "sideEffects": false,
+  "main": "./lib/index.cjs",
+  "module": "./lib/index.mjs",
+  "types": "./lib/index.d.cts",
   "exports": {
     ".": {
       "import": "./lib/index.mjs",
@@ -26,12 +32,6 @@
     },
     "./package.json": "./package.json"
   },
-  "main": "./lib/index.cjs",
-  "module": "./lib/index.mjs",
-  "types": "./lib/index.d.cts",
-  "files": [
-    "lib"
-  ],
   "scripts": {
     "build": "pnpm skuba build-package",
     "format": "pnpm --silent skuba format",
@@ -40,28 +40,34 @@
     "test:ci": "echo \"No tests\""
   },
   "dependencies": {
-    "eslint-config-seek": "15.0.5",
+    "eslint-config-seek": "^15.0.6",
     "eslint-plugin-skuba": "workspace:*",
     "eslint-plugin-yml": "^3.0.0",
-    "typescript-eslint": "^8.39.0"
+    "typescript-eslint": "^8.59.2"
   },
   "devDependencies": {
-    "eslint": "^10.0.0",
+    "eslint": "^9.39.5",
     "jiti": "^2.6.1",
-    "typescript": "~5.9.0"
+    "typescript": "~6.0.3"
   },
   "peerDependencies": {
-    "eslint": ">=9.22.0",
+    "eslint": "^9.22.0",
     "typescript": ">=5.5.4"
   },
-  "packageManager": "pnpm@10.33.4",
+  "devEngines": {
+    "packageManager": {
+      "name": "pnpm",
+      "version": "12.23.0",
+      "onFail": "error"
+    }
+  },
   "engines": {
-    "node": ">=22.14.0"
+    "node": ">=24.11.0"
   },
   "skuba": {
     "entryPoint": "index.js",
     "template": "oss-npm-package",
     "type": "package",
-    "version": "16.0.0"
+    "version": "16.4.0"
   }
 }

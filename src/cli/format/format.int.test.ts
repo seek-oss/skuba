@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import path from 'path';
+import { stripVTControlCharacters as stripAnsi } from 'util';
 
 import { diff } from '@vitest/utils/diff';
 import fs from 'fs-extra';
@@ -10,6 +11,14 @@ import { format } from './index.js';
 
 vi.setConfig({ testTimeout: 15_000 });
 
+beforeAll(() => {
+  vi.stubEnv('CI', 'true');
+});
+
+afterAll(() => {
+  vi.unstubAllEnvs();
+});
+
 const stdoutMock = vi.fn();
 
 vi.spyOn(console, 'log').mockImplementation((...args) =>
@@ -19,6 +28,12 @@ vi.spyOn(console, 'log').mockImplementation((...args) =>
 vi.spyOn(git, 'listRemotes').mockResolvedValue([
   { remote: 'origin', url: 'git@github.com:seek-oss/skuba.git' },
 ]);
+
+// `createExec` is left intact so Oxfmt can actually format the fixtures.
+vi.mock('../../utils/exec.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../utils/exec.js')>()),
+  exec: vi.fn(),
+}));
 
 const SOURCE_FILES = ['a/a/a.ts', 'b.md', 'c.json', 'd.js'];
 
@@ -41,11 +56,15 @@ const TEMP_PATH = path.join(
 );
 
 const stdout = (randomMatcher: RegExp) => {
-  const result = stdoutMock.mock.calls
-    .flat(1)
-    .join('')
-    .replace(/ in [\d\.]+s\./g, ' in <random>s.')
-    .replace(randomMatcher, '<random>');
+  const result = stripAnsi(
+    stdoutMock.mock.calls
+      .flat(1)
+      .join('')
+      .replace(/ in [\d\.]+s\./g, ' in <random>s.')
+      .replace(/\d+ms/g, '<ms>ms')
+      .replace(/\d+ threads/g, '<n> threads')
+      .replace(randomMatcher, '<random>'),
+  );
 
   return `\n${result}`;
 };
@@ -107,8 +126,8 @@ const prepareTempDirectory = async (baseDir: string, tempDir: string) => {
 const originalCwd = process.cwd();
 
 beforeAll(() => {
-  process.env.SKUBA_INT_TEST = 'true';
-  process.env.TSESTREE_SINGLE_RUN = 'false';
+  vi.stubEnv('SKUBA_INT_TEST', 'true');
+  vi.stubEnv('TSESTREE_SINGLE_RUN', 'false');
 });
 
 beforeEach(() => {
@@ -122,8 +141,7 @@ afterAll(() => {
 
   // Restore the original working directory to avoid confusion in other tests.
   process.chdir(originalCwd);
-  delete process.env.SKUBA_INT_TEST;
-  delete process.env.TSESTREE_SINGLE_RUN;
+  vi.unstubAllEnvs();
   // Clean up temporary directories to avoid subsequent formatting and linting
   // warnings and to save on disk space. This can be commented out to inspect
   // the output.
@@ -157,7 +175,7 @@ test.each`
   const originalFiles = await prepareTempDirectory(baseDir, tempDir);
 
   await expect(
-    format(args, require.resolve('eslint-config-skuba')),
+    format(args, new URL(import.meta.resolve('eslint-config-skuba')).pathname),
   ).resolves.toBeUndefined();
 
   expect(stdout(new RegExp(tempDir, 'g'))).toMatchSnapshot();
@@ -189,7 +207,7 @@ test.each`
     }),
   );
 
-  expect(`\n${files.join('\n\n')}`).toMatchSnapshot();
+  expect(`\n${stripAnsi(files.join('\n\n'))}`).toMatchSnapshot();
 
   expect(process.exitCode).toBe(exitCode);
 });

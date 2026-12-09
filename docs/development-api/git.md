@@ -65,12 +65,31 @@ await Git.fastForwardBranch({
 
 ## getChangedFiles
 
-Returns all the files which have been added, modified or deleted in the working directory of the local Git repository since the last commit.
+Returns all the files which have been added, modified or deleted.
+
+Defaults to file changes in the working directory of the local Git repository since the last commit,
+but can also look at a specific `dst` reference, or the changes between `src` and `dst` references.
+
+Does not support ancestry references like `~` and `^` at this time.
 
 ```typescript
 import { Git } from 'skuba';
 
+// Working directory
 const changedFiles = await Git.getChangedFiles({ dir });
+
+// Specific commit
+const changedFiles = await Git.getChangedFiles({
+  dir,
+  dst: 'HEAD',
+});
+
+// Diff commits
+const changedFiles = await Git.getChangedFiles({
+  dir,
+  src: '0000000000000000000000000000000000000000',
+  dst: 'deadbeefdeadbeefdeadbeefdeadbeefdeadbeef',
+});
 ```
 
 ---
@@ -110,17 +129,45 @@ const headCommitMessage = await Git.getHeadCommitMessage({ dir });
 Extracts the owner and repository names from CI environment variables,
 falling back to local Git remotes.
 
-Currently, only GitHub repository URLs are supported:
+Currently, only GitHub repository URLs and slugs are supported:
 
 ```console
 git@github.com:seek-oss/skuba.git
 https://github.com/seek-oss/skuba.git
+https://github.com/seek-oss/skuba
+seek-oss/skuba
 ```
 
 ```typescript
 import { Git } from 'skuba';
 
-const { owner, repo } = await getOwnerAndRepo({ dir });
+const { owner, repo } = await Git.getOwnerAndRepo({ dir });
+```
+
+---
+
+## getOwnerAndRepoFromUrl
+
+Parses a GitHub repository URL or `owner/repo` slug into its owner and
+repository names.
+
+Currently, only GitHub repository URLs and slugs are supported:
+
+```console
+git@github.com:seek-oss/skuba.git
+https://github.com/seek-oss/skuba.git
+https://github.com/seek-oss/skuba
+seek-oss/skuba
+```
+
+Returns `undefined` when the input is not a recognised GitHub repository.
+
+```typescript
+import { Git } from 'skuba';
+
+const parsed = Git.getOwnerAndRepoFromUrl('git@github.com:seek-oss/skuba.git');
+
+// { owner: 'seek-oss', repo: 'skuba' }
 ```
 
 ---

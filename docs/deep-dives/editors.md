@@ -6,7 +6,7 @@ parent: Deep dives
 
 ---
 
-**skuba** uses regular ESLint and Prettier configurations that should be compatible with most editor integrations.
+**skuba** uses regular ESLint and Oxfmt configurations that should be compatible with most editor integrations.
 
 ---
 
@@ -14,11 +14,19 @@ parent: Deep dives
 
 1. Install the following community extensions:
    1. [ESLint (`dbaeumer.vscode-eslint`)](https://marketplace.visualstudio.com/items?itemName=dbaeumer.vscode-eslint)
-   1. [Prettier (`esbenp.prettier-vscode`)](https://marketplace.visualstudio.com/items?itemName=esbenp.prettier-vscode)
+   1. [Oxc (`oxc.oxc-vscode`)](https://marketplace.visualstudio.com/items?itemName=oxc.oxc-vscode)
 
-1. ⇧ ⌘ P › Preferences: Open Settings (JSON)
+1. Configure Oxfmt as the default formatter.
 
-1. Add the following settings:
+   Since many projects still use Prettier, you may prefer to configure this at the **project level** (`.vscode/settings.json`) rather than globally to avoid affecting other repos.
+
+   Run the following command to apply the project-level settings automatically:
+
+   ```shell
+   skuba migrate oxfmt-vscode
+   ```
+
+   Alternatively, you can configure it in your default or user settings via ⇧ ⌘ P › Preferences: Open User/Default Settings (JSON), or create/edit `.vscode/settings.json` by hand:
 
    ```json
    {
@@ -26,12 +34,14 @@ parent: Deep dives
        "editor.codeActionsOnSave": {
          "source.fixAll.eslint": "explicit"
        },
-       "editor.defaultFormatter": "esbenp.prettier-vscode"
-     }
+       "editor.defaultFormatter": "oxc.oxc-vscode",
+       "editor.formatOnSave": true
+     },
+     "typescript.tsdk": "./node_modules/typescript/lib"
    }
    ```
 
 ## WebStorm
 
 1. Go to Settings > Languages & Frameworks > JavaScript > Code Quality Tools > ESLint and tick `Automatic ESLint configuration` and `Run eslint --fix on save`.
-2. Go to Settings > Languages & Frameworks > JavaScript > Prettier and tick `On save`.
+2. Install the [Oxc](https://plugins.jetbrains.com/plugin/27061-oxc) plugin and enable format on save in its Oxfmt settings.

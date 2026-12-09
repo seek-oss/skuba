@@ -10,7 +10,7 @@
 **skuba** is a toolkit for backend application and package development on SEEK's gravel and paved roads:
 
 - Write in [TypeScript]
-- Enforce coding standards with [ESLint] and [Prettier]
+- Enforce coding standards with [ESLint] and [Oxfmt]
 - Test with [Vitest]
 - Deploy with [Gantry] or the [AWS CDK]
 
@@ -29,6 +29,8 @@ Learn more [about](docs/about.md) **skuba** and [contribute](CONTRIBUTING.md) to
 
 **skuba** is distributed as an npm package.
 
+We recommend [mise] to install the Node.js and pnpm versions that your project declares.
+
 In projects that list it as a `devDependency`,
 usage may look something like this:
 
@@ -46,15 +48,15 @@ When starting a new project, you may hotload the package with a reasonable `mini
 pnpm --config.minimumReleaseAge=4320 dlx skuba init
 ```
 
-If you're new here, jump ahead to the [CLI] section to [create a new project] or [update an existing one].
+If you're new here, jump ahead to the [CLI] section to [create a new project].
 
 [cli]: ./docs/cli
 [create a new project]: ./docs/cli/init.md
 [development]: ./docs/development-api
 [eslint]: https://eslint.org/
+[mise]: ./docs/deep-dives/mise.md
+[oxfmt]: https://oxc.rs/docs/guide/usage/formatter.html
 [vitest]: https://vitest.dev/
-[prettier]: https://prettier.io/
 [runtime]: ./docs/runtime-api
 [templates]: ./docs/templates
 [typescript]: https://www.typescriptlang.org/
-[update an existing one]: ./docs/cli/configure.md
