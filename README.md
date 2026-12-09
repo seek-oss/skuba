@@ -29,6 +29,8 @@ Learn more [about](docs/about.md) **skuba** and [contribute](CONTRIBUTING.md) to
 
 **skuba** is distributed as an npm package.
 
+We recommend [mise] to install the Node.js and pnpm versions that your project declares.
+
 In projects that list it as a `devDependency`,
 usage may look something like this:
 
@@ -39,8 +41,6 @@ pnpm install
 # Run the skuba CLI.
 pnpm exec skuba help
 ```
-
-We recommend [mise] to install the Node.js and pnpm versions that your project declares.
 
 When starting a new project, you may hotload the package with a reasonable `minimumReleaseAge`:
 
