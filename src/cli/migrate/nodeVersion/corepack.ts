@@ -20,11 +20,39 @@ const DOCKERFILES = [
  */
 const SEPARATOR = String.raw`(?:[ \t]*\\\r?\n[ \t]*|[ \t]+)`;
 
+const GLOBAL_FLAG = String.raw`(?:-g|--global)`;
+
+const COREPACK_PACKAGE = String.raw`corepack(?:@\S+)?`;
+
+const AND = `${SEPARATOR}&&${SEPARATOR}`;
+
+const CHAINED_NPM_INSTALL_COREPACK = String.raw`npm${SEPARATOR}(?:i|install)(?:${SEPARATOR}${GLOBAL_FLAG})?${SEPARATOR}${COREPACK_PACKAGE}(?:${SEPARATOR}${GLOBAL_FLAG})?${AND}`;
+
+const COREPACK_PREPARE = String.raw`corepack prepare(?:${SEPARATOR}--activate)?(?:${SEPARATOR}pnpm(?:@\S+)?)?(?:${SEPARATOR}--activate)?`;
+
+/**
+ * Matches the Corepack commands at the start of a `RUN` instruction.
+ *
+ * `rest` is set when other commands follow.
+ */
 const corepackEnableRegex = () =>
   new RegExp(
-    String.raw`^(?<indent>[ \t]*)RUN(?:${SEPARATOR}--mount=type=bind,\S*\bpackage\.json\b\S*)*${SEPARATOR}corepack enable(?:[ \t]+pnpm)?(?:[ \t]+&&[ \t]+corepack install)?[ \t]*$`,
+    String.raw`^(?<indent>[ \t]*)RUN(?<mounts>(?:${SEPARATOR}--mount=\S+)*)(?<separator>${SEPARATOR})(?:${CHAINED_NPM_INSTALL_COREPACK})?(?:corepack enable(?:[ \t]+pnpm)?(?:${AND}corepack install)?(?:${AND}${COREPACK_PREPARE})?|${COREPACK_PREPARE})(?:(?<rest>(?=${AND}))|[ \t]*$)`,
     'gm',
   );
+
+const packageJsonMountRegex = () =>
+  new RegExp(
+    String.raw`${SEPARATOR}--mount=type=bind,\S*\bpackage\.json\b\S*`,
+    'g',
+  );
+
+type CorepackEnableGroups = {
+  indent: string;
+  mounts: string;
+  separator: string;
+  rest?: string;
+};
 
 const COREPACK_DEFAULT_TO_LATEST_REGEX =
   /^[ \t]*ENV[ \t]+COREPACK_DEFAULT_TO_LATEST(?:=|[ \t]+)0[ \t]*\r?$/;
@@ -32,12 +60,43 @@ const COREPACK_DEFAULT_TO_LATEST_REGEX =
 const NPM_INSTALL_COREPACK_REGEX =
   /^[ \t]*RUN[ \t]+npm[ \t]+(?:i|install)(?=.*[ \t](?:-g|--global)\b)(?:[ \t]+(?:-g|--global|corepack(?:@\S+)?))+[ \t]*\r?$/;
 
+const COREPACK_USAGE_REGEX = /^(?![ \t]*#).*\bcorepack\b/im;
+
 const isBlank = (line: string | undefined) => !line?.trim();
 
 const isRemovable = (line: string) =>
   COREPACK_DEFAULT_TO_LATEST_REGEX.test(line) ||
   NPM_INSTALL_COREPACK_REGEX.test(line);
 
+/**
+ * Drops a pnpm install that repeats the previous instruction, as separate
+ * `corepack enable` and `corepack prepare` instructions are each replaced.
+ */
+const dropRepeatedInstalls = (contents: string, install: string) => {
+  const result: string[] = [];
+
+  for (const line of contents.split('\n')) {
+    if (line.trim() === install) {
+      const previous = result.findLastIndex((kept) => !isBlank(kept));
+
+      if (result[previous]?.trim() === install) {
+        result.splice(previous + 1);
+        continue;
+      }
+    }
+
+    result.push(line);
+  }
+
+  return result.join('\n');
+};
+
+/**
+ * Replaces Corepack with a pinned pnpm install.
+ *
+ * The Dockerfile is returned as is if any Corepack usage cannot be replaced,
+ * as removing its Corepack install would break it on Node.js 26.
+ */
 export const patchDockerfileCorepack = (
   contents: string,
   pnpmVersion: string,
@@ -60,13 +119,31 @@ export const patchDockerfileCorepack = (
     result.push(line);
   }
 
-  return result
+  const patched = result
     .join('\n')
-    .replace(
-      corepackEnableRegex(),
-      (_match, indent: string) =>
-        `${indent}RUN npm install --global pnpm@${pnpmVersion}`,
-    );
+    .replace(corepackEnableRegex(), (...args: unknown[]) => {
+      const { indent, mounts, separator, rest } = args.at(
+        -1,
+      ) as CorepackEnableGroups;
+
+      // `npm install` does not need `package.json`, but subsequent commands may.
+      const keptMounts = (
+        rest === undefined
+          ? mounts.replace(packageJsonMountRegex(), '')
+          : mounts
+      ).replace(new RegExp(`^${SEPARATOR}`), ' ');
+
+      return `${indent}RUN${keptMounts}${keptMounts ? separator : ' '}npm install --global pnpm@${pnpmVersion}`;
+    });
+
+  if (COREPACK_USAGE_REGEX.test(patched)) {
+    return contents;
+  }
+
+  return dropRepeatedInstalls(
+    patched,
+    `RUN npm install --global pnpm@${pnpmVersion}`,
+  );
 };
 
 const readPnpmVersion = async (packageJsonPath: string) => {
@@ -141,9 +218,16 @@ export const migrateDockerfileCorepack = async (dir: string) => {
 
       const patched = patchDockerfileCorepack(contents, pnpmVersion);
 
-      if (patched !== contents) {
-        await fs.promises.writeFile(fullPath, patched);
+      if (patched === contents) {
+        if (COREPACK_USAGE_REGEX.test(contents)) {
+          log.warn(
+            `Unable to replace the Corepack usage in ${filePath}; leaving it as is`,
+          );
+        }
+        return;
       }
+
+      await fs.promises.writeFile(fullPath, patched);
     }),
   );
 };
