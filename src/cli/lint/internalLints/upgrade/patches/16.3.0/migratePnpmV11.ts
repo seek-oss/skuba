@@ -100,19 +100,8 @@ const syncNestedPackageManagers = async (dir: string) => {
 
 export const migratePnpmV11 = async ({
   mode,
-  packageManager,
   dir = process.cwd(),
-}: Pick<
-  PatchConfig,
-  'mode' | 'packageManager' | 'dir'
->): Promise<PatchReturnType> => {
-  if (packageManager.command !== 'pnpm') {
-    return {
-      result: 'skip',
-      reason: 'not a pnpm project',
-    };
-  }
-
+}: Pick<PatchConfig, 'mode' | 'dir'>): Promise<PatchReturnType> => {
   if (await findCdkNodejsFunction(dir)) {
     return {
       result: 'skip',
