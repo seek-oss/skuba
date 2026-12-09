@@ -40,6 +40,8 @@ pnpm install
 pnpm exec skuba help
 ```
 
+We recommend [mise] to install the Node.js and pnpm versions that your project declares.
+
 When starting a new project, you may hotload the package with a reasonable `minimumReleaseAge`:
 
 ```shell
@@ -52,6 +54,7 @@ If you're new here, jump ahead to the [CLI] section to [create a new project].
 [create a new project]: ./docs/cli/init.md
 [development]: ./docs/development-api
 [eslint]: https://eslint.org/
+[mise]: ./docs/deep-dives/mise.md
 [oxfmt]: https://oxc.rs/docs/guide/usage/formatter.html
 [vitest]: https://vitest.dev/
 [runtime]: ./docs/runtime-api
