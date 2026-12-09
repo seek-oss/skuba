@@ -189,6 +189,27 @@ add the following to keep them in sync:
 
 [Rynovate]: https://github.com/seek-oss/rynovate/pull/269
 
+The migration also moves `package.json#/packageManager` to `package.json#/devEngines/packageManager`:
+
+```diff
+- "packageManager": "pnpm@12.20.0",
++ "devEngines": {
++   "packageManager": {
++     "name": "pnpm",
++     "version": "12.20.0",
++     "onFail": "error"
++   }
++ },
+```
+
+Buildkite pipelines and shell scripts that cache on the field are updated to match:
+
+```diff
+  cache-on:
+-   - package.json#.packageManager
++   - package.json#.devEngines.packageManager
+```
+
 Node.js 26 includes breaking changes.
 For more information on the upgrade, refer to the Node.js [release notes][node-26].
 

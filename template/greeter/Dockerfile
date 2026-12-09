@@ -1,7 +1,6 @@
 FROM public.ecr.aws/docker/library/node:26-alpine AS dev-deps
 
-RUN --mount=type=bind,source=package.json,target=package.json \
-    corepack enable pnpm && corepack install
+RUN npm install --global pnpm@12.23.0
 
 RUN --mount=type=bind,source=package.json,target=package.json \
     pnpm config set store-dir /root/.pnpm-store

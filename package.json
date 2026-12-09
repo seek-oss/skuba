@@ -130,15 +130,21 @@
     "supertest": "7.3.1",
     "type-fest": "5.10.0"
   },
+  "devEngines": {
+    "packageManager": {
+      "name": "pnpm",
+      "version": "12.23.0",
+      "onFail": "error"
+    }
+  },
   "engines": {
     "node": ">=24.11.0"
   },
-  "packageManager": "pnpm@12.23.0",
   "skuba": {
     "build": "esbuild",
     "entryPoint": "src/index.ts",
     "template": null,
     "type": "package",
-    "version": "16.4.0"
+    "version": "16.5.0"
   }
 }
