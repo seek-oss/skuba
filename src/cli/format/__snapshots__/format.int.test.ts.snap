@@ -103,6 +103,8 @@ Upgraded project to Node.js 26 and package targets to Node.js 24.11.0
 
 Patch applied: Migrate Node.js 26 upgrade-skuba
 
+Patch skipped: Replace skuba release with semantic-release - no skuba release usage found upgrade-skuba
+
 skuba update complete. upgrade-skuba
 
 Processed skuba lints in <random>s.
@@ -253,6 +255,8 @@ Upgraded project to Node.js 26 and package targets to Node.js 24.11.0
 
 Patch applied: Migrate Node.js 26 upgrade-skuba
 
+Patch skipped: Replace skuba release with semantic-release - no skuba release usage found upgrade-skuba
+
 skuba update complete. upgrade-skuba
 
 Processed skuba lints in <random>s.
@@ -377,6 +381,8 @@ Upgraded project to Node.js 26 and package targets to Node.js 24.11.0
 
 Patch applied: Migrate Node.js 26 upgrade-skuba
 
+Patch skipped: Replace skuba release with semantic-release - no skuba release usage found upgrade-skuba
+
 skuba update complete. upgrade-skuba
 
 Processed skuba lints in <random>s.
@@ -495,6 +501,8 @@ Upgrading project to Node.js 26 and package targets to Node.js 24.11.0
 Upgraded project to Node.js 26 and package targets to Node.js 24.11.0
 
 Patch applied: Migrate Node.js 26 upgrade-skuba
+
+Patch skipped: Replace skuba release with semantic-release - no skuba release usage found upgrade-skuba
 
 skuba update complete. upgrade-skuba
 
