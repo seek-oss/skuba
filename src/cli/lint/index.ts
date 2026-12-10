@@ -3,6 +3,7 @@ import { inspect } from 'util';
 
 import { hasDebugFlag, hasSerialFlag } from '../../utils/args.js';
 import { log } from '../../utils/logging.js';
+import { assertNotYarn } from '../../utils/packageManager.js';
 import { throwOnTimeout } from '../../utils/wait.js';
 
 import { createAnnotations } from './annotate/index.js';
@@ -17,6 +18,8 @@ export const lint = async (
   workerThreads = true,
   options: { pendingChanges?: boolean } = {},
 ) => {
+  await assertNotYarn();
+
   const opts: Input = {
     debug: hasDebugFlag(args),
     serial: hasSerialFlag(args),

@@ -6,6 +6,7 @@ import { gte, sort } from 'semver';
 
 import type { Logger } from '../../../../utils/logging.js';
 import { getConsumerManifest } from '../../../../utils/manifest.js';
+import { assertNotYarn } from '../../../../utils/packageManager.js';
 import { getSkubaVersion } from '../../../../utils/version.js';
 import { runOxfmt } from '../../../adapter/oxfmt.js';
 import { formatPackage } from '../../../configure/processing/package.js';
@@ -119,6 +120,8 @@ export const upgradeSkuba = async (
   logger: Logger,
   additionalFlags: string[] = [],
 ): Promise<UpgradeSkubaResult> => {
+  await assertNotYarn();
+
   const [currentVersion, manifest] = await Promise.all([
     getSkubaVersion(),
     getConsumerManifest(),
