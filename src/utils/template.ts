@@ -75,6 +75,14 @@ export const templateConfigSchema = z.object({
   ),
   entryPoint: z.string().optional(),
   noSkip: z.boolean().optional(),
+  // skuba only scaffolds pnpm projects. Reject Yarn templates rather than
+  // silently dropping the field and scaffolding them as pnpm.
+  packageManager: z
+    .literal('pnpm', {
+      error:
+        'skuba no longer supports Yarn templates; set packageManager to pnpm or remove it',
+    })
+    .optional(),
   type: projectTypeSchema.optional(),
 });
 
