@@ -158,6 +158,84 @@ export default defineConfig({
     } satisfies PatchReturnType);
   });
 
+  it('should skip if named .vocab directories are present (potentially ships translations)', async () => {
+    vol.fromJSON({
+      'tsdown.config.ts': `import { defineConfig } from 'tsdown';
+export default defineConfig({
+  entry: ['src/index.ts'],
+  unbundle: true, // TODO: determine if your project can be bundled
+  publint: true,
+});
+`,
+      'src/Header.vocab/translations.json': '{}',
+    });
+
+    await expect(
+      patchTsdownUnbundle({
+        ...baseArgs,
+        mode: 'lint',
+      }),
+    ).resolves.toEqual({
+      result: 'skip',
+      reason: 'potentially ships translations',
+    } satisfies PatchReturnType);
+  });
+
+  it.each(['src/Button.css.ts', 'src/Button.css.mts', 'src/Button.css.js'])(
+    'should skip if vanilla-extract file %s is present (potentially ships css)',
+    async (styleFile) => {
+      vol.fromJSON({
+        'tsdown.config.ts': `import { defineConfig } from 'tsdown';
+export default defineConfig({
+  entry: ['src/index.ts'],
+  unbundle: true, // TODO: determine if your project can be bundled
+  publint: true,
+});
+`,
+        [styleFile]: "import { style } from '@vanilla-extract/css';",
+      });
+
+      await expect(
+        patchTsdownUnbundle({
+          ...baseArgs,
+          mode: 'lint',
+        }),
+      ).resolves.toEqual({
+        result: 'skip',
+        reason: 'potentially ships css',
+      } satisfies PatchReturnType);
+    },
+  );
+
+  it('should skip if the config copies assets (potentially ships assets)', async () => {
+    const originalContent = `import { defineConfig } from 'tsdown';
+export default defineConfig({
+  entry: ['src/index.ts'],
+  unbundle: true, // TODO: determine if your project can be bundled
+  exports: true,
+  copy: [{"from":"src/templates","to":"lib/templates"}],
+});
+`;
+
+    vol.fromJSON({
+      'tsdown.config.mts': originalContent,
+    });
+
+    await expect(
+      patchTsdownUnbundle({
+        ...baseArgs,
+        mode: 'format',
+      }),
+    ).resolves.toEqual({
+      result: 'skip',
+      reason: 'potentially ships assets',
+    } satisfies PatchReturnType);
+
+    expect(volToJson()).toEqual({
+      'tsdown.config.mts': originalContent,
+    });
+  });
+
   it('should remove unbundle from tsdown.config.mts', async () => {
     vol.fromJSON({
       'tsdown.config.mts': `import { defineConfig } from 'tsdown';

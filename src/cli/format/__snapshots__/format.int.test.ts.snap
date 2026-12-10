@@ -71,8 +71,6 @@ Patch skipped: Add file extensions to imports - no imports found that could be m
 
 Patch applied: Migrate to ESM upgrade-skuba
 
-Patch skipped: Unbundle tsdown.config files to avoid shipping translations and CSS in packages that use tsdown for non-translation purposes - no tsdown.config files found upgrade-skuba
-
 Patch skipped: Add SEEK registry to .npmrc files for SEEK-Jobs repositories - not a SEEK-Jobs repository upgrade-skuba
 
 Patch skipped: Add multi stage builds to api Dockerfiles - no Dockerfiles found upgrade-skuba
@@ -104,6 +102,8 @@ Upgrading project to Node.js 26 and package targets to Node.js 24.11.0
 Upgraded project to Node.js 26 and package targets to Node.js 24.11.0
 
 Patch applied: Migrate Node.js 26 upgrade-skuba
+
+Patch skipped: Unbundle tsdown.config files to avoid shipping translations and CSS in packages that use tsdown for non-translation purposes - no tsdown.config files found upgrade-skuba
 
 skuba update complete. upgrade-skuba
 
@@ -223,8 +223,6 @@ Patch skipped: Add file extensions to imports - no imports found that could be m
 
 Patch applied: Migrate to ESM upgrade-skuba
 
-Patch skipped: Unbundle tsdown.config files to avoid shipping translations and CSS in packages that use tsdown for non-translation purposes - no tsdown.config files found upgrade-skuba
-
 Patch skipped: Add SEEK registry to .npmrc files for SEEK-Jobs repositories - not a SEEK-Jobs repository upgrade-skuba
 
 Patch skipped: Add multi stage builds to api Dockerfiles - no Dockerfiles found upgrade-skuba
@@ -256,6 +254,8 @@ Upgrading project to Node.js 26 and package targets to Node.js 24.11.0
 Upgraded project to Node.js 26 and package targets to Node.js 24.11.0
 
 Patch applied: Migrate Node.js 26 upgrade-skuba
+
+Patch skipped: Unbundle tsdown.config files to avoid shipping translations and CSS in packages that use tsdown for non-translation purposes - no tsdown.config files found upgrade-skuba
 
 skuba update complete. upgrade-skuba
 
@@ -349,8 +349,6 @@ Patch skipped: Add file extensions to imports - no imports found that could be m
 
 Patch applied: Migrate to ESM upgrade-skuba
 
-Patch skipped: Unbundle tsdown.config files to avoid shipping translations and CSS in packages that use tsdown for non-translation purposes - no tsdown.config files found upgrade-skuba
-
 Patch skipped: Add SEEK registry to .npmrc files for SEEK-Jobs repositories - not a SEEK-Jobs repository upgrade-skuba
 
 Patch skipped: Add multi stage builds to api Dockerfiles - no Dockerfiles found upgrade-skuba
@@ -382,6 +380,8 @@ Upgrading project to Node.js 26 and package targets to Node.js 24.11.0
 Upgraded project to Node.js 26 and package targets to Node.js 24.11.0
 
 Patch applied: Migrate Node.js 26 upgrade-skuba
+
+Patch skipped: Unbundle tsdown.config files to avoid shipping translations and CSS in packages that use tsdown for non-translation purposes - no tsdown.config files found upgrade-skuba
 
 skuba update complete. upgrade-skuba
 
@@ -470,8 +470,6 @@ Patch skipped: Add file extensions to imports - no imports found that could be m
 
 Patch applied: Migrate to ESM upgrade-skuba
 
-Patch skipped: Unbundle tsdown.config files to avoid shipping translations and CSS in packages that use tsdown for non-translation purposes - no tsdown.config files found upgrade-skuba
-
 Patch skipped: Add SEEK registry to .npmrc files for SEEK-Jobs repositories - not a SEEK-Jobs repository upgrade-skuba
 
 Patch skipped: Add multi stage builds to api Dockerfiles - no Dockerfiles found upgrade-skuba
@@ -503,6 +501,8 @@ Upgrading project to Node.js 26 and package targets to Node.js 24.11.0
 Upgraded project to Node.js 26 and package targets to Node.js 24.11.0
 
 Patch applied: Migrate Node.js 26 upgrade-skuba
+
+Patch skipped: Unbundle tsdown.config files to avoid shipping translations and CSS in packages that use tsdown for non-translation purposes - no tsdown.config files found upgrade-skuba
 
 skuba update complete. upgrade-skuba
 

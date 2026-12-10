@@ -48,7 +48,8 @@ const removeUnbundleFieldEdits = (node: SgNode): Edit[] => {
 };
 
 const packageShipsTranslations = async (packageDir: string) => {
-  const translations = await globFiles(['**/.vocab/**'], {
+  // Vocab translations live in `.vocab` or `<name>.vocab` directories
+  const translations = await globFiles(['**/.vocab/**', '**/*.vocab/**'], {
     cwd: packageDir,
     exclude: ['**/.git', '**/node_modules'],
   });
@@ -56,14 +57,34 @@ const packageShipsTranslations = async (packageDir: string) => {
 };
 
 const packageShipsCss = async (packageDir: string) => {
-  const cssFiles = await globFiles(['**/*.css'], {
-    cwd: packageDir,
-    exclude: ['**/.git', '**/node_modules'],
-  });
+  // Plain CSS and vanilla-extract `.css.ts` style files
+  const cssFiles = await globFiles(
+    ['**/*.css', '**/*.css.{ts,tsx,mts,cts,js,jsx,mjs,cjs}'],
+    {
+      cwd: packageDir,
+      exclude: ['**/.git', '**/node_modules'],
+    },
+  );
   return cssFiles.length > 0;
 };
 
-type SkipReason = 'potentially ships translations' | 'potentially ships css';
+// Assets copied into the output may be loaded relative to the module (e.g.
+// `__dirname` or `import.meta.url`), which bundling would break.
+const configCopiesAssets = (node: SgNode): boolean =>
+  node.find({
+    rule: {
+      kind: 'pair',
+      has: {
+        field: 'key',
+        regex: '^copy$',
+      },
+    },
+  }) !== null;
+
+type SkipReason =
+  | 'potentially ships translations'
+  | 'potentially ships css'
+  | 'potentially ships assets';
 
 type Config =
   | { kind: 'skipped'; file: string; reason: SkipReason }
@@ -108,6 +129,11 @@ export const patchTsdownUnbundle: PatchFunction = async ({
       }
 
       const ast = (await parseAsync('TypeScript', content)).root();
+
+      if (configCopiesAssets(ast)) {
+        return { kind: 'skipped', file, reason: 'potentially ships assets' };
+      }
+
       const edits = removeUnbundleFieldEdits(ast);
       const updated = edits.length ? ast.commitEdits(edits) : undefined;
       return { kind: 'parsed', file, updated };
