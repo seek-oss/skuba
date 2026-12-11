@@ -1,5 +1,11 @@
 # skuba-dive
 
+## 5.0.0
+
+### Major Changes
+
+- **deps:** Require Node.js 24.11.0+ ([#2687](https://github.com/seek-oss/skuba/pull/2687) [`817699f`](https://github.com/seek-oss/skuba/commit/817699f667074d95622d44cdde8ef141b31a8b2f))
+
 ## 4.1.0
 
 ### Minor Changes
