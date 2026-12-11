@@ -1,6 +1,6 @@
 {
   "name": "skuba-dive",
-  "version": "4.1.0",
+  "version": "5.0.0",
   "private": false,
   "description": "Minimal runtime for skuba",
   "homepage": "https://github.com/seek-oss/skuba/tree/main/packages/skuba-dive#readme",
@@ -54,6 +54,6 @@
     "entryPoint": "src/index.ts",
     "template": "oss-npm-package",
     "type": "package",
-    "version": "16.5.0"
+    "version": "17.0.0"
   }
 }

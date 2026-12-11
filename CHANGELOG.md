@@ -1,5 +1,98 @@
 # skuba
 
+## 17.0.0
+
+### Major Changes
+
+- **pkg:** Remove Yarn support ([#2546](https://github.com/seek-oss/skuba/pull/2546) [`e36e453`](https://github.com/seek-oss/skuba/commit/e36e453cb4bf7dacb53c81a05a2f4316931dbb35))
+
+  **skuba** now manages pnpm projects exclusively. Package manager detection, the Yarn output filters, and Yarn-specific lockfile handling have been removed, and all internal commands run against pnpm.
+
+  Projects still using Yarn 1.x should migrate to pnpm before upgrading. See [Migrating from Yarn 1.x to pnpm](https://seek-oss.github.io/skuba/docs/deep-dives/pnpm.html#migrating-from-yarn-1x-to-pnpm).
+
+  `skuba lint`, `skuba format`, `skuba migrate` and the pre-test upgrade in `skuba test` now fail with this guidance when they find a `yarn.lock`, rather than running pnpm against a Yarn project. `skuba init` likewise rejects templates that set `packageManager` to anything other than `pnpm`.
+
+- **deps:** Require Node.js 24.11.0+ ([#2687](https://github.com/seek-oss/skuba/pull/2687) [`817699f`](https://github.com/seek-oss/skuba/commit/817699f667074d95622d44cdde8ef141b31a8b2f))
+
+### Minor Changes
+
+- **lint/migrate:** Introduce `skuba migrate node26` ([#2686](https://github.com/seek-oss/skuba/pull/2686) [`2798f63`](https://github.com/seek-oss/skuba/commit/2798f6340a18ce385539ce8dfb2f978418465b01))
+
+  [`skuba migrate node26`](https://seek-oss.github.io/skuba/docs/cli/migrate.html#skuba-migrate-node26) attempts to automatically upgrade your:
+
+  - Project to Node.js 26
+  - Package targets to Node.js 24.11.0+
+  - `aws-cdk-lib`, `datadog-cdk-constructs-v2`, `osls`, `serverless`, `serverless-plugin-datadog`, and `@types/node` dependencies to versions that support Node.js 26
+  - Pinned Datadog Node.js Lambda layer versions in CDK code to a version that supports Node.js 26
+  - Dockerfiles to install a pinned pnpm version instead of using Corepack, as Node.js 26 no longer bundles it
+  - `package.json#/packageManager` fields to `package.json#/devEngines/packageManager`, including Buildkite pipelines and shell scripts that cache on the field
+
+  Keep the pinned pnpm version in your Dockerfiles in sync with your `package.json` when you upgrade pnpm. [Rynovate](https://github.com/seek-oss/rynovate/pull/269) bumps these pins alongside your `package.json`. If your Renovate config does not extend `github>seek-oss/rynovate`, add the following to keep them in sync:
+
+  ```json
+  {
+    "customManagers": [
+      {
+        "customType": "regex",
+        "description": "Bump manual pnpm installation pins in Dockerfiles",
+        "managerFilePatterns": ["/(^|/)([^/]*\\.)?[Dd]ockerfile[^/]*$/"],
+        "matchStrings": [
+          "npm (?:i|install)[^\\n]*?\\bpnpm@(?<currentValue>[^\\s'\"&]+)"
+        ],
+        "depNameTemplate": "pnpm",
+        "datasourceTemplate": "npm"
+      }
+    ]
+  }
+  ```
+
+  Your local Node.js 26 install no longer includes Corepack either. We recommend [mise](https://mise.jdx.dev/lang/node.html) to manage your Node.js and pnpm versions instead, as it can read the Node.js version from `.nvmrc`, `.node-version` or `package.json#/devEngines/runtime`, and the pnpm version from `package.json#/devEngines/packageManager` or `package.json#/packageManager`. To migrate from Corepack to mise:
+
+  1. [Install mise](https://mise.jdx.dev/getting-started.html) and activate it in your shell
+
+  2. Remove the Corepack shims from your current Node.js install, and uninstall Corepack if you installed it globally:
+
+     ```shell
+     corepack disable
+     npm uninstall --global corepack
+     ```
+
+  3. Let mise read the Node.js and pnpm versions declared in your projects:
+
+     ```shell
+     mise settings add idiomatic_version_file_enable_tools node
+     mise settings add idiomatic_version_file_enable_tools pnpm
+     ```
+
+  4. Run `mise install` from your project directory, then check `node --version` and `pnpm --version`
+
+  See the [mise deep dive](https://seek-oss.github.io/skuba/deep-dives/mise.html) for more on using mise with **skuba** projects.
+
+  Changes should be reviewed before committing and pushing the migration output. If you have an npm package that previously supported Node.js ≤22 and was upgraded to target Node.js 24.11.0+, follow semantic versioning and publish the change as a new major version. See [`skuba migrate node`](https://seek-oss.github.io/skuba/docs/cli/migrate.html#skuba-migrate-node) for more information on this feature and how to use it responsibly.
+
+  **skuba** may not be able to upgrade all projects. Check your project for files that may have been missed, review and test the modified code as appropriate before releasing to production, and [open an issue](https://github.com/seek-oss/skuba/issues/new) if your project files were corrupted by the migration.
+
+  Node.js 26 includes breaking changes. For more information on the upgrade, refer to the [Node.js release notes](https://nodejs.org/en/blog/release/v26.0.0).
+
+- **lint:** Remove `unbundle` from tsdown configs ([#2343](https://github.com/seek-oss/skuba/pull/2343) [`cc79050`](https://github.com/seek-oss/skuba/commit/cc790503ef4545f1f4f594843c1a21415aba7888))
+
+  When skuba first migrated packages to tsdown, it set `unbundle: true` with a `// TODO: determine if your project can be bundled` comment as a prompt for consumers to revisit the setting. This patch now automates that follow-up.
+
+  The `unbundle` field and its TODO comment will be removed from your `tsdown.config` file if your package does not appear to ship translations (`.vocab` or `*.vocab` directories), CSS (`.css` files or vanilla-extract `.css.ts` files), or copied assets (a `copy` option in your `tsdown.config` file).
+
+- **template:** Upgrade to Node.js 26 ([#2687](https://github.com/seek-oss/skuba/pull/2687) [`817699f`](https://github.com/seek-oss/skuba/commit/817699f667074d95622d44cdde8ef141b31a8b2f))
+
+  Application templates now run on Node.js 26, and package templates target Node.js 24.11.0+ and `ES2025`.
+
+### Patch Changes
+
+- **deps:** oxfmt ~0.80.0 ([#2695](https://github.com/seek-oss/skuba/pull/2695) [`95e101c`](https://github.com/seek-oss/skuba/commit/95e101cdb7016ed88e64b7b515206cf58b626881))
+- Updated dependencies:
+  - @skuba-lib/api@4.0.0
+  - @skuba-lib/changesets-changelog@3.0.0
+  - eslint-config-skuba@11.0.0
+  - pnpm-plugin-skuba@5.0.0
+
 ## 16.5.0
 
 ### Minor Changes
