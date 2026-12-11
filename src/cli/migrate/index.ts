@@ -1,5 +1,6 @@
 import { hasHelpFlag } from '../../utils/args.js';
 import { log } from '../../utils/logging.js';
+import { assertNotYarn } from '../../utils/packageManager.js';
 
 import { addFileExtensions } from './esm/addFileExtensions.js';
 import { migrateToESM } from './esm/index.js';
@@ -163,6 +164,8 @@ export const migrate = async (args = process.argv.slice(2)) => {
     process.exitCode = 1;
     return;
   }
+
+  await assertNotYarn();
 
   await migration();
 };

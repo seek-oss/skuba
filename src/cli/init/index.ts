@@ -20,10 +20,6 @@ import { type Logger, createLogger } from '../../utils/logging.js';
 import { showLogoAndVersionInfo } from '../../utils/logo.js';
 import { getConsumerManifest } from '../../utils/manifest.js';
 import {
-  type PackageManager,
-  configForPackageManager,
-} from '../../utils/packageManager.js';
-import {
   BASE_TEMPLATE_DIR,
   TEMPLATE_CONFIG_FILENAME,
   ensureTemplateConfigDeletion,
@@ -108,28 +104,22 @@ const createTaskLogLogger = (
 const installDependencies = async ({
   debug,
   destinationDir,
-  packageManager,
   skubaSlug,
 }: {
   debug: boolean;
   destinationDir: string;
-  packageManager: PackageManager;
   skubaSlug: string;
 }) => {
   const exec = createExec({
     cwd: destinationDir,
     stdio: 'pipe',
-    streamStdio: process.stdout.isTTY ? undefined : packageManager,
+    streamStdio: process.stdout.isTTY ? undefined : true,
   });
 
-  const args =
-    packageManager === 'pnpm'
-      ? (['add', '-D', skubaSlug, '--reporter=append-only'] as const)
-      : (['add', '-D', skubaSlug] as const);
+  const args = ['add', '-D', skubaSlug, '--reporter=append-only'] as const;
 
   if (!process.stdout.isTTY) {
-    // The `-D` shorthand is portable across our package managers.
-    await exec(packageManager, ...args);
+    await exec('pnpm', ...args);
     return;
   }
 
@@ -139,7 +129,7 @@ const installDependencies = async ({
     retainLog: debug,
   });
 
-  const subprocess = exec(packageManager, ...args);
+  const subprocess = exec('pnpm', ...args);
 
   const onLine = (line: string) => {
     if (line.length > 0) {
@@ -236,14 +226,13 @@ const scaffoldProject = async ({
   const {
     destinationDir,
     entryPoint,
-    packageManager,
     templateComplete,
     templateData,
     templateName,
     type,
   } = config;
 
-  await ensureCommands(packageManager);
+  await ensureCommands('pnpm');
 
   if (excludeRootOwned) {
     // The selected template may have shipped its own copies.
@@ -296,7 +285,7 @@ const scaffoldProject = async ({
 };
 
 const installFormatAndCommit = async ({
-  config: { destinationDir, packageManager, templateName },
+  config: { destinationDir, templateName },
   debug,
   skubaSlug,
 }: {
@@ -309,7 +298,6 @@ const installFormatAndCommit = async ({
     await installDependencies({
       debug,
       destinationDir,
-      packageManager,
       skubaSlug,
     });
 
@@ -342,15 +330,15 @@ const installFormatAndCommit = async ({
 };
 
 const resumeInitialisationLines = ({
-  config: { destinationDir, packageManager },
+  config: { destinationDir },
   skubaSlug,
 }: {
   config: InitConfig;
   skubaSlug: string;
 }) => [
   styleText('cyan', `cd ${destinationDir}`),
-  styleText('cyan', `${packageManager} add -D ${skubaSlug}`),
-  styleText('cyan', `${packageManager} run format`),
+  styleText('cyan', `pnpm add -D ${skubaSlug}`),
+  styleText('cyan', 'pnpm run format'),
   styleText('cyan', 'git add --all'),
   styleText('cyan', `git commit --message 'Pin ${skubaSlug}'`),
 ];
@@ -361,7 +349,7 @@ const initNewRepo = async ({
   skubaVersion,
 }: InitContext & { nonInteractive: boolean }) => {
   const config = await getConfig({ nonInteractive });
-  const { destinationDir, packageManager, templateData } = config;
+  const { destinationDir, templateData } = config;
   const skubaSlug = toSkubaSlug(skubaVersion);
 
   await scaffoldProject({ config, excludeRootOwned: false, skubaVersion });
@@ -374,21 +362,18 @@ const initNewRepo = async ({
     throw new Error("Repository doesn't contain a package.json file.");
   }
 
-  if (packageManager === 'pnpm') {
-    await fs.promises.writeFile(
-      path.join(destinationDir, 'pnpm-workspace.yaml'),
-      '',
-      'utf8',
-    );
-    await patchPnpmWorkspace('format', destinationDir);
-  }
+  await fs.promises.writeFile(
+    path.join(destinationDir, 'pnpm-workspace.yaml'),
+    '',
+    'utf8',
+  );
+  await patchPnpmWorkspace('format', destinationDir);
 
   // Patch in a baseline Renovate preset based on the configured Git owner.
   await tryPatchRenovateConfig({
     mode: 'format',
     dir: destinationDir,
     manifest,
-    packageManager: configForPackageManager(packageManager),
   });
 
   const { depsInstalled } = await installFormatAndCommit({
@@ -485,7 +470,7 @@ const initWorkspaceProject = async ({
     // Workspace detection is only performed for interactive runs.
     nonInteractive: false,
   });
-  const { destinationDir, packageManager } = config;
+  const { destinationDir } = config;
   const skubaSlug = toSkubaSlug(skubaVersion);
 
   await scaffoldProject({ config, excludeRootOwned: true, skubaVersion });
@@ -541,7 +526,7 @@ const initWorkspaceProject = async ({
       '',
       styleText('dim', 'Your new project is ready:'),
       styleText('cyan', `cd ${destinationDir}`),
-      styleText('cyan', `${packageManager} run lint`),
+      styleText('cyan', 'pnpm run lint'),
     ].join('\n'),
     'Next steps',
   );

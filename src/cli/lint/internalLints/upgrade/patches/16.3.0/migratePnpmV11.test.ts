@@ -1,22 +1,25 @@
+import * as Git from '@skuba-lib/api/git';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import memfs, { vol } from '../../../../../../testing/memfs.js';
+import { vol } from '../../../../../../testing/memfs.js';
 import { exec } from '../../../../../../utils/exec.js';
 import type { PatchReturnType } from '../../index.js';
 
 import { migratePnpmV11 } from './migratePnpmV11.js';
 
 vi.mock('../../../../../../utils/exec.js');
-vi.mock('fs-extra', () => ({
-  default: memfs,
-  ...memfs,
-}));
+vi.mock('fs-extra', async () => {
+  const { default: memfs } = await import('../../../../../../testing/memfs.js');
+  return {
+    default: memfs,
+    ...memfs,
+  };
+});
 
 vi.mock('@skuba-lib/api/git', async () => ({
   ...(await vi.importActual<object>('@skuba-lib/api/git')),
   findRoot: vi.fn(),
 }));
-import * as Git from '@skuba-lib/api/git';
 
 vi.mock('../../../patchPnpmWorkspace.js');
 
@@ -37,20 +40,6 @@ describe('migratePnpmV11', () => {
     findRoot.mockResolvedValue(process.cwd());
   });
 
-  it('should skip if not a pnpm project', async () => {
-    await expect(
-      migratePnpmV11({
-        mode: 'format',
-        packageManager: { command: 'yarn' },
-      }),
-    ).resolves.toEqual({
-      result: 'skip',
-      reason: 'not a pnpm project',
-    } satisfies PatchReturnType);
-
-    expect(execMock).not.toHaveBeenCalled();
-  });
-
   it('should skip if a NodejsFunction is imported from aws-cdk-lib', async () => {
     vol.fromJSON(
       {
@@ -65,7 +54,6 @@ const worker = new NodejsFunction(this, 'worker', {});
     await expect(
       migratePnpmV11({
         mode: 'format',
-        packageManager: { command: 'pnpm' },
       }),
     ).resolves.toEqual({
       result: 'skip',
@@ -89,7 +77,6 @@ const worker = new aws_lambda_nodejs.NodejsFunction(this, 'worker', {});
     await expect(
       migratePnpmV11({
         mode: 'lint',
-        packageManager: { command: 'pnpm' },
       }),
     ).resolves.toEqual({
       result: 'skip',
@@ -113,7 +100,6 @@ const worker = new Cdk.NodejsFunction(this, 'worker', {});
     await expect(
       migratePnpmV11({
         mode: 'lint',
-        packageManager: { command: 'pnpm' },
       }),
     ).resolves.toEqual({
       result: 'apply',
@@ -124,7 +110,6 @@ const worker = new Cdk.NodejsFunction(this, 'worker', {});
     await expect(
       migratePnpmV11({
         mode: 'lint',
-        packageManager: { command: 'pnpm' },
       }),
     ).resolves.toEqual({
       result: 'apply',
@@ -137,7 +122,6 @@ const worker = new Cdk.NodejsFunction(this, 'worker', {});
     await expect(
       migratePnpmV11({
         mode: 'format',
-        packageManager: { command: 'pnpm' },
       }),
     ).resolves.toEqual({
       result: 'apply',
@@ -172,7 +156,6 @@ const worker = new Cdk.NodejsFunction(this, 'worker', {});
 
     await migratePnpmV11({
       mode: 'format',
-      packageManager: { command: 'pnpm' },
     });
 
     const read = (file: string) =>
