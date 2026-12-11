@@ -2,6 +2,7 @@ import { styleText } from 'node:util';
 
 import { hasDebugFlag } from '../../utils/args.js';
 import { createLogger, log } from '../../utils/logging.js';
+import { assertNotYarn } from '../../utils/packageManager.js';
 import { runESLint } from '../adapter/eslint.js';
 import { runOxfmt } from '../adapter/oxfmt.js';
 import { internalLint } from '../lint/internal.js';
@@ -10,6 +11,8 @@ export const format = async (
   args = process.argv.slice(2),
   overrideConfigFile?: string,
 ): Promise<void> => {
+  await assertNotYarn();
+
   const debug = hasDebugFlag(args);
 
   log.plain(styleText('blueBright', 'skuba lints'));

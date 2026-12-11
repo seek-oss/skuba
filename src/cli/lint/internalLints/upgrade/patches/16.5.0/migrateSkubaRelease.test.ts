@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import memfs, { vol } from '../../../../../../testing/memfs.js';
 import { exec } from '../../../../../../utils/exec.js';
-import { configForPackageManager } from '../../../../../../utils/packageManager.js';
 import type { PatchConfig, PatchReturnType } from '../../index.js';
 
 import {
@@ -39,7 +38,6 @@ const baseArgs: PatchConfig = {
     },
     path: 'package.json',
   },
-  packageManager: configForPackageManager('pnpm'),
   mode: 'format',
 };
 
@@ -202,22 +200,6 @@ describe('migrateSkubaRelease', () => {
     expect(files['node_modules/c/package.json']).toBe(
       toJson({ scripts: { release: 'skuba release' } }),
     );
-  });
-
-  it('installs with the detected package manager', async () => {
-    vol.fromJSON(
-      { 'package.json': toJson({ scripts: { release: 'skuba release' } }) },
-      process.cwd(),
-    );
-
-    await expect(
-      migrateSkubaRelease({
-        ...baseArgs,
-        packageManager: configForPackageManager('yarn'),
-      }),
-    ).resolves.toEqual({ result: 'apply' } satisfies PatchReturnType);
-
-    expect(exec).toHaveBeenCalledWith('yarn', 'install', '--prefer-offline');
   });
 });
 

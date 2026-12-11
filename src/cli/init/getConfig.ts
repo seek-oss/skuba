@@ -8,7 +8,6 @@ import { copyFiles } from '../../utils/copy.js';
 import { isErrorWithCode } from '../../utils/error.js';
 import { pathExists } from '../../utils/fs.js';
 import { log } from '../../utils/logging.js';
-import { DEFAULT_PACKAGE_MANAGER } from '../../utils/packageManager.js';
 import { getRandomPort } from '../../utils/port.js';
 import {
   TEMPLATE_CONFIG_FILENAME,
@@ -156,7 +155,6 @@ export const getTemplateConfig = async (
       return {
         entryPoint: undefined,
         fields: [],
-        packageManager: DEFAULT_PACKAGE_MANAGER,
         type: undefined,
       };
     }
@@ -219,8 +217,10 @@ export const configureFromPrompt = async (
 
   const templateName = await selectTemplateName();
 
-  const { entryPoint, fields, noSkip, packageManager, type } =
-    await cloneTemplate(templateName, destinationDir);
+  const { entryPoint, fields, noSkip, type } = await cloneTemplate(
+    templateName,
+    destinationDir,
+  );
 
   // Only a workspace prompts for a project name of its own to pass on.
   const { fields: remainingFields, answers: seededAnswers } = existingRepo
@@ -233,7 +233,6 @@ export const configureFromPrompt = async (
     return {
       destinationDir,
       entryPoint,
-      packageManager,
       templateComplete: true,
       templateData: seededTemplateData,
       templateName,
@@ -258,7 +257,6 @@ export const configureFromPrompt = async (
     return {
       destinationDir,
       entryPoint,
-      packageManager,
       templateComplete: true,
       templateData: { ...seededTemplateData, ...customAnswers },
       templateName,
@@ -275,7 +273,6 @@ export const configureFromPrompt = async (
   return {
     destinationDir,
     entryPoint,
-    packageManager,
     templateComplete: false,
     templateData: { ...seededTemplateData, ...customAnswers },
     templateName,
@@ -298,8 +295,10 @@ const configureFromPipe = async (): Promise<InitConfig> => {
 
   await createDirectory(destinationDir);
 
-  const { entryPoint, fields, noSkip, packageManager, type } =
-    await cloneTemplate(templateName, destinationDir);
+  const { entryPoint, fields, noSkip, type } = await cloneTemplate(
+    templateName,
+    destinationDir,
+  );
 
   if (!templateComplete) {
     if (noSkip) {
@@ -312,7 +311,6 @@ const configureFromPipe = async (): Promise<InitConfig> => {
     return {
       ...config,
       entryPoint,
-      packageManager,
       templateData: {
         ...templateData,
         ...generatePlaceholders(fields),
@@ -360,7 +358,6 @@ const configureFromPipe = async (): Promise<InitConfig> => {
   return {
     ...config,
     entryPoint,
-    packageManager,
     templateData,
     type,
   };

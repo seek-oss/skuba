@@ -64,7 +64,6 @@ const findPackageJsonsToPatch = async (root: string) => {
 
 export const migrateSkubaRelease: PatchFunction = async ({
   mode,
-  packageManager,
   dir = process.cwd(),
 }): Promise<PatchReturnType> => {
   const root = (await Git.findRoot({ dir })) ?? dir;
@@ -101,9 +100,9 @@ export const migrateSkubaRelease: PatchFunction = async ({
 
   try {
     await exec(
-      packageManager.command,
+      'pnpm',
       'install',
-      ...(packageManager.command === 'pnpm' ? ['--frozen-lockfile=false'] : []),
+      '--frozen-lockfile=false',
       '--prefer-offline',
     );
   } catch (err) {

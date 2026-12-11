@@ -4,7 +4,6 @@ import fs from 'fs-extra';
 import * as z from 'zod/v4';
 
 import { projectTypeSchema } from './manifest.js';
-import { packageManagerSchema } from './packageManager.js';
 
 export const TEMPLATE_NAMES = ['greeter', 'oss-npm-package'] as const;
 
@@ -76,7 +75,14 @@ export const templateConfigSchema = z.object({
   ),
   entryPoint: z.string().optional(),
   noSkip: z.boolean().optional(),
-  packageManager: packageManagerSchema,
+  // skuba only scaffolds pnpm projects. Reject Yarn templates rather than
+  // silently dropping the field and scaffolding them as pnpm.
+  packageManager: z
+    .literal('pnpm', {
+      error:
+        'skuba no longer supports Yarn templates; set packageManager to pnpm or remove it',
+    })
+    .optional(),
   type: projectTypeSchema.optional(),
 });
 

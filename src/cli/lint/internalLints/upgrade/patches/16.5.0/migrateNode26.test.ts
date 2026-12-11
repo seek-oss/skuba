@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { configForPackageManager } from '../../../../../../utils/packageManager.js';
 import { migrations } from '../../../../../migrate/index.js';
 import type { PatchConfig } from '../../index.js';
 
@@ -15,7 +14,6 @@ const configFor = (name: string, mode: PatchConfig['mode']): PatchConfig => ({
     packageJson: { name, version: '1.0.0', readme: 'README.md', _id: name },
     path: 'package.json',
   },
-  packageManager: configForPackageManager('pnpm'),
   mode,
 });
 

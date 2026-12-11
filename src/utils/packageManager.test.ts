@@ -1,10 +1,9 @@
 import { type Options, findUp } from 'find-up';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('find-up');
 
-import * as exec from './exec.js';
-import { detectPackageManager } from './packageManager.js';
+import { assertNotYarn } from './packageManager.js';
 
 type FindUpStringOverload = Extract<
   typeof findUp,
@@ -14,147 +13,57 @@ type FindUpStringOverload = Extract<
   ) => Promise<string | undefined>
 >;
 
-const stdoutMock = vi.fn();
+const mockLockfiles = (lockfiles: Record<string, string>) =>
+  vi
+    .mocked(findUp)
+    .mockImplementation(((file: string) =>
+      Promise.resolve(lockfiles[file])) as FindUpStringOverload);
 
-vi.spyOn(console, 'log').mockImplementation((...args) =>
-  stdoutMock(`${args.join(' ')}\n`),
-);
+describe('assertNotYarn', () => {
+  it('passes a pnpm project', async () => {
+    mockLockfiles({ 'pnpm-lock.yaml': '/root/pnpm-lock.yaml' });
 
-const mockExec = vi.fn().mockResolvedValue({});
-
-vi.spyOn(exec, 'createExec').mockReturnValue(mockExec);
-
-const stdout = () => stdoutMock.mock.calls.flat(1).join('').trim();
-
-afterEach(() => {
-  stdoutMock.mockReset();
-});
-
-describe('detectPackageManager', () => {
-  it('detects pnpm', async () => {
-    vi.mocked(findUp).mockImplementation(((file: string) =>
-      Promise.resolve(
-        file === 'pnpm-lock.yaml' ? '/root/pnpm-lock.yaml' : undefined,
-      )) as FindUpStringOverload);
-
-    await expect(detectPackageManager()).resolves.toMatchInlineSnapshot(`
-      {
-        "command": "pnpm",
-        "print": {
-          "exec": "pnpm exec",
-          "runSilent": "pnpm --silent run",
-          "update": "pnpm update",
-        },
-      }
-    `);
-
-    expect(stdout()).toBe('');
+    await expect(assertNotYarn()).resolves.toBeUndefined();
   });
 
-  it('preferences yarn on confusing project setups with sibling lockfiles', async () => {
-    vi.mocked(findUp).mockImplementation(((file: string) =>
-      Promise.resolve(
-        file === 'pnpm-lock.yaml' ? '/root/pnpm-lock.yaml' : '/root/yarn.lock',
-      )) as FindUpStringOverload);
+  it('passes a project with no lockfile', async () => {
+    mockLockfiles({});
 
-    await expect(detectPackageManager()).resolves.toMatchInlineSnapshot(`
-      {
-        "command": "yarn",
-        "print": {
-          "exec": "yarn",
-          "runSilent": "yarn -s",
-          "update": "yarn upgrade",
-        },
-      }
-    `);
-
-    expect(stdout()).toBe('');
+    await expect(assertNotYarn()).resolves.toBeUndefined();
   });
 
-  it('preferences the closest lockfile if at different levels', async () => {
-    vi.mocked(findUp).mockImplementation(((file: string) =>
-      Promise.resolve(
-        file === 'pnpm-lock.yaml'
-          ? '/root/a/b/c/pnpm-lock.yaml'
-          : '/root/yarn.lock',
-      )) as FindUpStringOverload);
+  it('passes when pnpm-lock.yaml is closer than yarn.lock', async () => {
+    mockLockfiles({
+      'pnpm-lock.yaml': '/root/a/b/pnpm-lock.yaml',
+      'yarn.lock': '/root/yarn.lock',
+    });
 
-    await expect(detectPackageManager()).resolves.toMatchInlineSnapshot(`
-      {
-        "command": "pnpm",
-        "print": {
-          "exec": "pnpm exec",
-          "runSilent": "pnpm --silent run",
-          "update": "pnpm update",
-        },
-      }
-    `);
-
-    expect(stdout()).toBe('');
+    await expect(assertNotYarn()).resolves.toBeUndefined();
   });
 
-  it('detects yarn', async () => {
-    vi.mocked(findUp).mockImplementation(((file: string) =>
-      Promise.resolve(
-        file === 'yarn.lock' ? '/root/yarn.lock' : undefined,
-      )) as FindUpStringOverload);
+  it('rejects a Yarn project', async () => {
+    mockLockfiles({ 'yarn.lock': '/root/yarn.lock' });
 
-    await expect(detectPackageManager()).resolves.toMatchInlineSnapshot(`
-      {
-        "command": "yarn",
-        "print": {
-          "exec": "yarn",
-          "runSilent": "yarn -s",
-          "update": "yarn upgrade",
-        },
-      }
-    `);
-
-    expect(stdout()).toBe('');
-  });
-
-  it('defaults on unrecognised package manager', async () => {
-    vi.mocked(findUp).mockResolvedValue(undefined);
-
-    await expect(detectPackageManager()).resolves.toMatchInlineSnapshot(`
-      {
-        "command": "pnpm",
-        "print": {
-          "exec": "pnpm exec",
-          "runSilent": "pnpm --silent run",
-          "update": "pnpm update",
-        },
-      }
-    `);
-
-    expect(stdout()).toBe(
-      [
-        'Failed to detect package manager; defaulting to pnpm.',
-        'No package manager lockfile found.',
-      ].join('\n'),
+    await expect(assertNotYarn()).rejects.toThrowErrorMatchingInlineSnapshot(
+      `[Error: skuba no longer supports Yarn, but found /root/yarn.lock. Migrate this project to pnpm: https://seek-oss.github.io/skuba/docs/deep-dives/pnpm.html#migrating-from-yarn-1x-to-pnpm]`,
     );
   });
 
-  it('defaults on detection failure', async () => {
-    const message = 'Badness!';
+  it('rejects sibling lockfiles', async () => {
+    mockLockfiles({
+      'pnpm-lock.yaml': '/root/pnpm-lock.yaml',
+      'yarn.lock': '/root/yarn.lock',
+    });
 
-    vi.mocked(findUp).mockRejectedValue(new Error(message));
+    await expect(assertNotYarn()).rejects.toThrow('/root/yarn.lock');
+  });
 
-    await expect(detectPackageManager()).resolves.toMatchInlineSnapshot(`
-      {
-        "command": "pnpm",
-        "print": {
-          "exec": "pnpm exec",
-          "runSilent": "pnpm --silent run",
-          "update": "pnpm update",
-        },
-      }
-    `);
+  it('rejects when yarn.lock is closer than pnpm-lock.yaml', async () => {
+    mockLockfiles({
+      'pnpm-lock.yaml': '/root/pnpm-lock.yaml',
+      'yarn.lock': '/root/a/b/yarn.lock',
+    });
 
-    expect(stdout()).toBe(
-      ['Failed to detect package manager; defaulting to pnpm.', message].join(
-        '\n',
-      ),
-    );
+    await expect(assertNotYarn()).rejects.toThrow('/root/a/b/yarn.lock');
   });
 });
