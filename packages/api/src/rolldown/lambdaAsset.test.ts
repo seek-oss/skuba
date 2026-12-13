@@ -174,11 +174,11 @@ describe('lambdaAsset', () => {
     ).resolves.toEqual({ id: entry });
 
     expect(
-      load.handler.call(
-        {} as never,
-        entry,
-        { attributes: {}, rawId: entry, phase: 'evaluation' },
-      ),
+      load.handler.call({} as never, entry, {
+        attributes: {},
+        rawId: entry,
+        phase: 'evaluation',
+      }),
     ).toMatchInlineSnapshot(`
       {
         "code": "// Placeholder emitted by skuba:lambda-asset under Vitest.
