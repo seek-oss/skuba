@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import memfs, { vol } from '../../../../../../testing/memfs.js';
 import { exec } from '../../../../../../utils/exec.js';
+import { findLatestAllowedVersion } from '../../../../../../utils/findLatestAllowedVersion.js';
 import type { PatchConfig, PatchReturnType } from '../../index.js';
 
 import {
@@ -21,6 +22,7 @@ vi.mock('@skuba-lib/api/git', async () => ({
 }));
 
 vi.mock('../../../../../../utils/exec.js');
+vi.mock('../../../../../../utils/findLatestAllowedVersion.js');
 
 import * as Git from '@skuba-lib/api/git';
 
@@ -76,6 +78,7 @@ describe('migrateSkubaRelease', () => {
   beforeEach(async () => {
     await vol.promises.mkdir(process.cwd(), { recursive: true });
     findRoot.mockResolvedValue(process.cwd());
+    vi.mocked(findLatestAllowedVersion).mockResolvedValue('25.0.3');
   });
 
   it('skips when skuba release is not used', async () => {
@@ -132,9 +135,13 @@ describe('migrateSkubaRelease', () => {
           release:
             'pnpm --silent build && semantic-release --success false --dry-run',
         },
-        devDependencies: { skuba: '16.5.0', 'semantic-release': '^25.0.0' },
+        devDependencies: { skuba: '16.5.0', 'semantic-release': '25.0.3' },
       }),
     });
+    expect(findLatestAllowedVersion).toHaveBeenCalledWith(
+      'semantic-release',
+      '^25.0.0',
+    );
     expect(exec).toHaveBeenCalledWith(
       'pnpm',
       'install',
@@ -164,6 +171,24 @@ describe('migrateSkubaRelease', () => {
         devDependencies: { 'semantic-release': '^24.0.0' },
       }),
     });
+    expect(findLatestAllowedVersion).not.toHaveBeenCalled();
+  });
+
+  it('skips without writing when no semantic-release version satisfies the minimum release age', async () => {
+    vi.mocked(findLatestAllowedVersion).mockResolvedValueOnce(null);
+
+    const contents = toJson({ scripts: { release: 'skuba release' } });
+
+    vol.fromJSON({ 'package.json': contents }, process.cwd());
+
+    await expect(migrateSkubaRelease(baseArgs)).resolves.toEqual({
+      result: 'skip',
+      reason:
+        'no semantic-release version satisfying the minimum release age was found; will retry later',
+    } satisfies PatchReturnType);
+
+    expect(volToJson()).toEqual({ 'package.json': contents });
+    expect(exec).not.toHaveBeenCalled();
   });
 
   it('patches only the package.json files that use skuba release', async () => {
@@ -192,7 +217,7 @@ describe('migrateSkubaRelease', () => {
     expect(files['packages/a/package.json']).toBe(
       toJson({
         scripts: { release: 'semantic-release --success false' },
-        devDependencies: { 'semantic-release': '^25.0.0' },
+        devDependencies: { 'semantic-release': '25.0.3' },
       }),
     );
     expect(files['packages/b/package.json']).toBe(untouched);

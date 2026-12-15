@@ -4,7 +4,7 @@
 
 lint: Replace `skuba release` with `semantic-release`
 
-`skuba format` now replaces `skuba release` in `package.json` scripts with `semantic-release --success false` and adds `semantic-release` as a dev dependency:
+`skuba format` now replaces `skuba release` in `package.json` scripts with `semantic-release --success false` and adds `semantic-release` as a dev dependency, pinned to the latest 25.x version that satisfies your pnpm `minimumReleaseAge`:
 
 ```diff
 - "release": "pnpm --silent build && skuba release"
