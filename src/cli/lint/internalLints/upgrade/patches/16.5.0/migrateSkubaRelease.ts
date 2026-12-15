@@ -5,6 +5,7 @@ import * as Git from '@skuba-lib/api/git';
 import fs from 'fs-extra';
 
 import { exec } from '../../../../../../utils/exec.js';
+import { findLatestAllowedVersion } from '../../../../../../utils/findLatestAllowedVersion.js';
 import { globFiles } from '../../../../../../utils/glob.js';
 import { log } from '../../../../../../utils/logging.js';
 import type { PatchFunction, PatchReturnType } from '../../index.js';
@@ -83,11 +84,28 @@ export const migrateSkubaRelease: PatchFunction = async ({
     };
   }
 
+  const needsSemanticRelease = packageJsons.some(
+    ({ packageJson }) =>
+      !packageJson.dependencies?.['semantic-release'] &&
+      !packageJson.devDependencies?.['semantic-release'],
+  );
+
+  const version = needsSemanticRelease
+    ? await findLatestAllowedVersion('semantic-release', SEMANTIC_RELEASE_RANGE)
+    : null;
+
+  if (needsSemanticRelease && !version) {
+    return {
+      result: 'skip',
+      reason:
+        'no semantic-release version satisfying the minimum release age was found; will retry later',
+    };
+  }
+
   await Promise.all(
     packageJsons.map(async ({ filePath, packageJson }) => {
-      if (!packageJson.dependencies?.['semantic-release']) {
-        (packageJson.devDependencies ??= {})['semantic-release'] ??=
-          SEMANTIC_RELEASE_RANGE;
+      if (version && !packageJson.dependencies?.['semantic-release']) {
+        (packageJson.devDependencies ??= {})['semantic-release'] ??= version;
       }
 
       await fs.promises.writeFile(
