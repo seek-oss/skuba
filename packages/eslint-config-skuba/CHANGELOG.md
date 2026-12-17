@@ -1,5 +1,16 @@
 # eslint-config-skuba
 
+## 11.0.0
+
+### Major Changes
+
+- **deps:** Require Node.js 24.11.0+ ([#2687](https://github.com/seek-oss/skuba/pull/2687) [`817699f`](https://github.com/seek-oss/skuba/commit/817699f667074d95622d44cdde8ef141b31a8b2f))
+
+### Patch Changes
+
+- Updated dependencies:
+  - eslint-plugin-skuba@4.0.0
+
 ## 10.0.0
 
 ### Major Changes
