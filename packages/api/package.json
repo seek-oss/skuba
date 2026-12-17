@@ -106,7 +106,7 @@
   "dependencies": {
     "@octokit/graphql": "^9.0.0",
     "@octokit/rest": "^22.0.0",
-    "@octokit/types": "^18.0.0",
+    "@octokit/types": "^19.0.0",
     "execa": "^10.0.0",
     "find-up": "^8.0.0",
     "fs-extra": "^11.0.0",
