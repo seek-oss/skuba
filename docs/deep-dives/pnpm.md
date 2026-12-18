@@ -14,7 +14,7 @@ This topic details how to use pnpm with **skuba**.
 
 ## Background
 
-**skuba** serves as a wrapper for numerous developer tools such as TypeScript, Vitest, Oxfmt & ESLint,
+**skuba** serves as a wrapper for numerous developer tools such as TypeScript, Vitest, Oxfmt & Oxlint,
 abstracting the dependency management of those packages across SEEK projects.
 When you are using **skuba**,
 you do not need to declare these packages as direct `devDependencies`.
@@ -44,7 +44,7 @@ pnpm addresses the hoisting issue with a [symlinked structure].
 Each package is guaranteed to resolve compatible versions of its dependencies, rather than whichever versions were incidentally hoisted.
 
 This behaviour is a double-edged sword for a toolkit like **skuba**.
-Dependencies like Oxfmt and ESLint end up nested in a `node_modules/skuba/node_modules` subdirectory,
+Dependencies like Oxfmt and Oxlint end up nested in a `node_modules/skuba/node_modules` subdirectory,
 where most editor and developer tooling integrations will not know to look.
 
 ```console
@@ -69,11 +69,12 @@ The **skuba**-maintained `pnpm-workspace.yaml` ([previously `.npmrc`](https://gi
 
 ```yaml
 publicHoistPattern:
-  - '@eslint/*' # Managed by skuba
   - '@types*' # Managed by skuba
   - esbuild # Managed by skuba
-  - eslint # Managed by skuba
   - oxfmt # Managed by skuba
+  - oxlint # Managed by skuba
+  - oxlint-config-skuba # Managed by skuba
+  - oxlint-tsgolint # Managed by skuba
   - tsconfig-seek # Managed by skuba
   - '@vitest/*' # Managed by skuba
   - vitest # Managed by skuba

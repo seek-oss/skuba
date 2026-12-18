@@ -111,7 +111,7 @@ skuba update complete. upgrade-skuba
 
 Processed skuba lints in <random>s.
 
-ESLint
+Oxlint
 Processed 4 files in <random>s.
 
 Oxfmt
@@ -265,12 +265,10 @@ skuba update complete. upgrade-skuba
 
 Processed skuba lints in <random>s.
 
-ESLint
-Initialising ESLint...
+Oxlint
+Using config ../../../packages/oxlint-config-skuba/lib/index.mjs
 Processing files...
 Processed 2 files in <random>s.
-○ a/a/a.ts
-○ d.js
 
 Oxfmt
 Finished in <ms>ms on 6 files using <n> threads.
@@ -393,7 +391,7 @@ skuba update complete. upgrade-skuba
 
 Processed skuba lints in <random>s.
 
-ESLint
+Oxlint
 Processed 2 files in <random>s.
 
 Oxfmt
@@ -516,17 +514,16 @@ skuba update complete. upgrade-skuba
 
 Processed skuba lints in <random>s.
 
-ESLint
+Oxlint
 Processed 2 files in <random>s.
+a/a/a.ts
+  8:3  error  Unexpected console statement.  eslint/no-console
+       Delete this console statement.
 
-<random>/a/a/a.ts
-  8:3  error  Unexpected console statement  no-console
-
-<random>/d.js
-  1:1  error  Parsing error: Unexpected token }
+d.js
+  1:1  error  Unexpected token
 
 ✖ 2 problems (2 errors, 0 warnings)
-
 
 Oxfmt
 
@@ -537,7 +534,7 @@ Oxfmt
    ╰────
 Error occurred when checking code style in the above files.
 
-ESLint, Oxfmt found issues that require triage.
+Oxlint, Oxfmt found issues that require triage.
 "
 `;
 

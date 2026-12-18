@@ -3,8 +3,8 @@ import { styleText } from 'node:util';
 import { hasDebugFlag } from '../../utils/args.js';
 import { createLogger, log } from '../../utils/logging.js';
 import { assertNotYarn } from '../../utils/packageManager.js';
-import { runESLint } from '../adapter/eslint.js';
 import { runOxfmt } from '../adapter/oxfmt.js';
+import { runOxlint } from '../adapter/oxlint.js';
 import { internalLint } from '../lint/internal.js';
 
 export const format = async (
@@ -28,21 +28,21 @@ export const format = async (
   const logger = createLogger({ debug });
 
   log.newline();
-  log.plain(styleText('magenta', 'ESLint'));
+  log.plain(styleText('magenta', 'Oxlint'));
 
-  const eslint = await runESLint('format', logger, overrideConfigFile);
+  const oxlint = await runOxlint('format', logger, overrideConfigFile);
 
   log.newline();
   log.plain(styleText('cyan', 'Oxfmt'));
 
   const oxfmt = await runOxfmt('format', logger);
 
-  if (eslint.ok && internal.ok && oxfmt.ok) {
+  if (oxlint.ok && internal.ok && oxfmt.ok) {
     return;
   }
 
   const tools = [
-    ...(eslint.ok ? [] : ['ESLint']),
+    ...(oxlint.ok ? [] : ['Oxlint']),
     ...(oxfmt.ok ? [] : ['Oxfmt']),
     ...(internal.ok ? [] : ['skuba']),
   ];

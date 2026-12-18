@@ -175,7 +175,7 @@ test.each`
   const originalFiles = await prepareTempDirectory(baseDir, tempDir);
 
   await expect(
-    format(args, new URL(import.meta.resolve('eslint-config-skuba')).pathname),
+    format(args, new URL(import.meta.resolve('oxlint-config-skuba')).pathname),
   ).resolves.toBeUndefined();
 
   expect(stdout(new RegExp(tempDir, 'g'))).toMatchSnapshot();

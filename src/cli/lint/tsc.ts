@@ -10,7 +10,7 @@ export const runTscInNewProcess = async ({
 }: Input): Promise<boolean> => {
   const args = [...(debug ? ['--extendedDiagnostics'] : []), '--noEmit'];
   const outputStream = tscOutputStream ?? process.stdout;
-  const prefix = styleText('blue', `${'tsc'.padEnd('ESLint'.length)} │`);
+  const prefix = styleText('blue', `${'tsc'.padEnd('Oxlint'.length)} │`);
 
   function* prefixOutput(line: unknown) {
     yield `${prefix} ${String(line)}`;

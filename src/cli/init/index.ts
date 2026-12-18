@@ -48,7 +48,7 @@ const ROOT_OWNED_FILES = new Set([
   '.nvmrc',
   '.prettierignore',
   '.prettierrc.js',
-  'eslint.config.js',
+  'oxlint.config.ts',
   'renovate.json5',
 ]);
 
@@ -258,7 +258,7 @@ const scaffoldProject = async ({
     // prefer template-specific files
     overwrite: false,
     processors,
-    // base template has files like _eslint.config.js
+    // base template has files like _.gitignore
     stripUnderscorePrefix: true,
   });
 

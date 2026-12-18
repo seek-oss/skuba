@@ -240,12 +240,6 @@ importers:
       esbuild:
         specifier: ~0.28.0
         version: 0.28.2
-      eslint:
-        specifier: ^9.39.1
-        version: 9.39.5(jiti@2.7.0)(supports-color@7.2.0)
-      eslint-config-skuba:
-        specifier: workspace:*
-        version: link:packages/eslint-config-skuba
       execa:
         specifier: ^10.0.0
         version: 10.2.1

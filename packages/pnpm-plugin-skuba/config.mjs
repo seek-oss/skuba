@@ -40,13 +40,10 @@ export const minimumReleaseAgeExclude = [
 export const publicHoistPattern = [
   '@arethetypeswrong/core',
   '@changesets/cli',
-  '@eslint/*',
   '@skuba-lib/*',
   '@types*',
   '@vitest/*',
   'esbuild',
-  'eslint',
-  'eslint-config-skuba',
   'oxc-config-seek',
   'oxfmt',
   'oxlint',

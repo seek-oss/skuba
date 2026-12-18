@@ -8,7 +8,7 @@ nav_order: 2
 ---
 
 **skuba** includes a set of CLI commands for developing your project,
-which replace direct calls to underlying tooling such as [ESLint] and [tsc].
+which replace direct calls to underlying tooling such as [Oxlint] and [tsc].
 
 In other development environments,
 you may see common commands and tasks encapsulated in standalone shell scripts,
@@ -33,7 +33,7 @@ pnpm build
 pnpm format
 ```
 
-[eslint]: https://eslint.org/
+[oxlint]: https://oxc.rs/docs/guide/usage/linter.html
 [gradle]: https://gradle.org/
 [make]: https://www.gnu.org/software/make/
 [package.json]: https://nodejs.dev/learn/the-package-json-guide

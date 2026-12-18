@@ -164,7 +164,7 @@ describe('TypeScript', () => {
           return 1;
         }
 
-        // eslint-disable-next-line @typescript-eslint/class-literal-property-style, no-restricted-syntax
+        // eslint-disable-next-line @typescript-eslint/class-literal-property-style, eslint-js/no-restricted-syntax
         get #someValue() {
           return null;
         }

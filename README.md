@@ -10,7 +10,7 @@
 **skuba** is a toolkit for backend application and package development on SEEK's gravel and paved roads:
 
 - Write in [TypeScript]
-- Enforce coding standards with [ESLint] and [Oxfmt]
+- Enforce coding standards with [Oxlint] and [Oxfmt]
 - Test with [Vitest]
 - Deploy with [Gantry] or the [AWS CDK]
 
@@ -53,7 +53,7 @@ If you're new here, jump ahead to the [CLI] section to [create a new project].
 [cli]: ./docs/cli
 [create a new project]: ./docs/cli/init.md
 [development]: ./docs/development-api
-[eslint]: https://eslint.org/
+[oxlint]: https://oxc.rs/docs/guide/usage/linter.html
 [mise]: ./docs/deep-dives/mise.md
 [oxfmt]: https://oxc.rs/docs/guide/usage/formatter.html
 [vitest]: https://vitest.dev/

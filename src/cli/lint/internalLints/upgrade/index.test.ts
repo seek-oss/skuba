@@ -31,7 +31,7 @@ const { patchesByVersion } = vi.hoisted(() => ({
 // keeps the mocks independent of how those imports resolve, and of the order in
 // which Vitest runs our tests and test files. The getters let each test set its
 // own patches, as a mocked module is only instantiated once.
-/* eslint-disable no-restricted-syntax */
+/* eslint-disable eslint-js/no-restricted-syntax */
 vi.mock('./patches/12.0.2/index.js', () => ({
   get patches() {
     return patchesByVersion.get('12.0.2') ?? [];
@@ -52,7 +52,7 @@ vi.mock('./patches/14.0.1/index.js', () => ({
     return patchesByVersion.get('14.0.1') ?? [];
   },
 }));
-/* eslint-enable no-restricted-syntax */
+/* eslint-enable eslint-js/no-restricted-syntax */
 
 beforeEach(() => {
   vi.clearAllMocks();

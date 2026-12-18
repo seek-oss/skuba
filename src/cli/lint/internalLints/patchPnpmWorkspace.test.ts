@@ -93,13 +93,10 @@ describe('patchPnpmWorkspace', () => {
       publicHoistPattern:
         - '@arethetypeswrong/core' # Managed by skuba
         - '@changesets/cli' # Managed by skuba
-        - '@eslint/*' # Managed by skuba
         - '@skuba-lib/*' # Managed by skuba
         - '@types*' # Managed by skuba
         - '@vitest/*' # Managed by skuba
         - esbuild # Managed by skuba
-        - eslint # Managed by skuba
-        - eslint-config-skuba # Managed by skuba
         - oxc-config-seek # Managed by skuba
         - oxfmt # Managed by skuba
         - oxlint # Managed by skuba
@@ -199,13 +196,10 @@ trustPolicyExclude:
       publicHoistPattern:
         - '@arethetypeswrong/core' # Managed by skuba
         - '@changesets/cli' # Managed by skuba
-        - '@eslint/*' # Managed by skuba
         - '@skuba-lib/*' # Managed by skuba
         - '@types*' # Managed by skuba
         - '@vitest/*' # Managed by skuba
         - esbuild # Managed by skuba
-        - eslint # Managed by skuba
-        - eslint-config-skuba # Managed by skuba
         - oxc-config-seek # Managed by skuba
         - oxfmt # Managed by skuba
         - oxlint # Managed by skuba
@@ -297,13 +291,10 @@ trustPolicyExclude:
       publicHoistPattern:
         - '@arethetypeswrong/core' # Managed by skuba
         - '@changesets/cli' # Managed by skuba
-        - '@eslint/*' # Managed by skuba
         - '@skuba-lib/*' # Managed by skuba
         - '@types*' # Managed by skuba
         - '@vitest/*' # Managed by skuba
         - esbuild # Managed by skuba
-        - eslint # Managed by skuba
-        - eslint-config-skuba # Managed by skuba
         - oxc-config-seek # Managed by skuba
         - oxfmt # Managed by skuba
         - oxlint # Managed by skuba
@@ -408,13 +399,10 @@ packageManagerStrictVersion: false`,
       publicHoistPattern:
         - '@arethetypeswrong/core' # Managed by skuba
         - '@changesets/cli' # Managed by skuba
-        - '@eslint/*' # Managed by skuba
         - '@skuba-lib/*' # Managed by skuba
         - '@types*' # Managed by skuba
         - '@vitest/*' # Managed by skuba
         - esbuild # Managed by skuba
-        - eslint # Managed by skuba
-        - eslint-config-skuba # Managed by skuba
         - oxc-config-seek # Managed by skuba
         - oxfmt # Managed by skuba
         - oxlint # Managed by skuba
@@ -464,13 +452,10 @@ allowBuilds:
       "publicHoistPattern:
         - '@arethetypeswrong/core' # Managed by skuba
         - '@changesets/cli' # Managed by skuba
-        - '@eslint/*' # Managed by skuba
         - '@skuba-lib/*' # Managed by skuba
         - '@types*' # Managed by skuba
         - '@vitest/*' # Managed by skuba
         - esbuild # Managed by skuba
-        - eslint # Managed by skuba
-        - eslint-config-skuba # Managed by skuba
         - oxc-config-seek # Managed by skuba
         - oxfmt # Managed by skuba
         - oxlint # Managed by skuba
@@ -590,13 +575,10 @@ somelistSection:
       publicHoistPattern:
         - '@arethetypeswrong/core' # Managed by skuba
         - '@changesets/cli' # Managed by skuba
-        - '@eslint/*' # Managed by skuba
         - '@skuba-lib/*' # Managed by skuba
         - '@types*' # Managed by skuba
         - '@vitest/*' # Managed by skuba
         - esbuild # Managed by skuba
-        - eslint # Managed by skuba
-        - eslint-config-skuba # Managed by skuba
         - oxc-config-seek # Managed by skuba
         - oxfmt # Managed by skuba
         - oxlint # Managed by skuba
@@ -660,14 +642,11 @@ trustPolicy: off
       publicHoistPattern:
         - '@arethetypeswrong/core' # Managed by skuba
         - '@changesets/cli' # Managed by skuba
-        - '@eslint/*' # Managed by skuba
         - '@skuba-lib/*' # Managed by skuba
         - '@types*' # Managed by skuba
         - '@vitest/*' # Managed by skuba
         # Comment above esbuild
         - "esbuild" # Managed by skuba
-        - eslint # Managed by skuba
-        - eslint-config-skuba # Managed by skuba
         - oxc-config-seek # Managed by skuba
         - oxfmt # Managed by skuba
         - oxlint # Managed by skuba
