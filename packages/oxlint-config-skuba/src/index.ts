@@ -8,28 +8,37 @@ const tsTestGlobs = [
   `**/testing/**/*.{${tsExtensions.join(',')}}`,
 ];
 
+/**
+ * Files that skuba projects should not lint.
+ *
+ * Oxlint does not inherit `ignorePatterns` through `extends`, so spread these
+ * into the `ignorePatterns` of your root `oxlint.config.ts`.
+ */
+export const ignorePatterns: string[] = [
+  '**/*.vocab/index.ts',
+  // Gantry resource files support non-standard syntax (Go templating)
+  '**/.gantry/**/*.yaml',
+  '**/.gantry/**/*.yml',
+  '**/gantry*.yaml',
+  '**/gantry*.yml',
+  '.idea/*',
+  '.vscode/*',
+  '**/.cdk.staging/',
+  '**/.pnpm-store/',
+  '**/.serverless/',
+  '**/cdk.out/',
+  '**/node_modules*/',
+  '**/coverage*/',
+  '**/dist*/',
+  '**/lib*/',
+  '**/tmp*/',
+];
+
 const skuba = defineConfig({
   extends: [seekVitestBase],
 
-  ignorePatterns: [
-    '**/*.vocab/index.ts',
-    // Gantry resource files support non-standard syntax (Go templating)
-    '**/.gantry/**/*.yaml',
-    '**/.gantry/**/*.yml',
-    '**/gantry*.yaml',
-    '**/gantry*.yml',
-    '.idea/*',
-    '.vscode/*',
-    '**/.cdk.staging/',
-    '**/.pnpm-store/',
-    '**/.serverless/',
-    '**/cdk.out/',
-    '**/node_modules*/',
-    '**/coverage*/',
-    '**/dist*/',
-    '**/lib*/',
-    '**/tmp*/',
-  ],
+  // Only applies when this config is passed directly to `oxlint --config`.
+  ignorePatterns,
 
   overrides: [
     {

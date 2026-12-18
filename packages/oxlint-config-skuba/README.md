@@ -6,13 +6,22 @@
 Shareable Oxlint config for **[skuba]**, built on [oxc-config-seek].
 
 ```typescript
-import { defineConfig } from 'oxlint';
 // oxlint.config.ts
-import skuba from 'oxlint-config-skuba';
+import { defineConfig } from 'oxlint';
+import skuba, { ignorePatterns } from 'oxlint-config-skuba';
 
 export default defineConfig({
   extends: [skuba],
+  ignorePatterns,
 });
+```
+
+Oxlint does not inherit `ignorePatterns` through `extends`,
+so set them in your root config to skip build output such as `lib/` and `dist/`.
+Spread them to add your own:
+
+```typescript
+ignorePatterns: [...ignorePatterns, 'generated/'],
 ```
 
 [oxc-config-seek]: https://github.com/seek-oss/oxc-config-seek
