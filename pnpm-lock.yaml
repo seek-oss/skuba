@@ -400,6 +400,9 @@ importers:
       fastify:
         specifier: 5.12.7
         version: 5.12.7
+      jiti:
+        specifier: ^2.7.0
+        version: 2.7.0
       koa:
         specifier: 3.2.1
         version: 3.2.1

@@ -53,15 +53,22 @@ export const rewriteEslintDisableComment = (
   return formatEslintComment(parsed, rules);
 };
 
+const DIRECTIVE_PATTERN = /eslint-(disable|enable)/;
+
+// Checked across the whole file, as a block comment can list its rules on
+// later lines.
 const RENAMED_RULE_PATTERN = new RegExp(
-  `eslint-(disable|enable)[^\\n]*\\b(${Object.keys(ESLINT_RULE_RENAMES).join('|')})\\b`,
+  `\\b(${Object.keys(ESLINT_RULE_RENAMES).join('|')})\\b`,
 );
 
 export const rewriteFileEslintDisableComments = async (
   file: string,
   contents: string,
 ): Promise<string> => {
-  if (!RENAMED_RULE_PATTERN.test(contents)) {
+  if (
+    !DIRECTIVE_PATTERN.test(contents) ||
+    !RENAMED_RULE_PATTERN.test(contents)
+  ) {
     return contents;
   }
 

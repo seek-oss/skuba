@@ -1,3 +1,4 @@
+import { createRequire } from 'module';
 import os from 'os';
 import path from 'path';
 import { pathToFileURL } from 'url';
@@ -21,6 +22,8 @@ export const DLX_PACKAGES = {
   '@oxlint/migrate': '~1.98.0',
   eslint: '^9.39.1',
   'eslint-config-skuba': '^10.0.0',
+  // ESLint 9 loads TypeScript configs with jiti.
+  jiti: '^2.6.1',
   typescript: '~6.0.0',
 } as const;
 
@@ -61,9 +64,20 @@ export const pnpmDlxConfigFlags = (config: Record<string, unknown>): string[] =>
  * Consumer ESLint configs import packages like `eslint-config-skuba` that are
  * no longer installed in the project. This hook retries a bare import that
  * fails from the dlx entrypoint, which can see the packages dlx installed.
+ *
+ * jiti loads TypeScript configs through `require`, whose resolution ignores
+ * `parentURL`, so a failed `require` is retried with `createRequire` instead.
+ *
+ * skuba 17 removes the `skuba/config/eslint` export, which re-exported
+ * `eslint-config-skuba`, so imports of it are redirected to the package.
  */
-export const RESOLVE_HOOK_SOURCE = `import { registerHooks } from 'node:module';
+export const RESOLVE_HOOK_SOURCE = `import { createRequire, registerHooks } from 'node:module';
 import { pathToFileURL } from 'node:url';
+
+const aliases = new Map([
+  ['skuba/config/eslint', 'eslint-config-skuba'],
+  ['skuba/config/eslint.js', 'eslint-config-skuba'],
+]);
 
 const isBare = (specifier) =>
   !specifier.startsWith('.') &&
@@ -71,21 +85,32 @@ const isBare = (specifier) =>
   !specifier.includes(':');
 
 registerHooks({
-  resolve(specifier, context, nextResolve) {
+  resolve(requested, context, nextResolve) {
+    const specifier = aliases.get(requested) ?? requested;
+
     try {
       return nextResolve(specifier, context);
     } catch (error) {
-      if (
-        error?.code !== 'ERR_MODULE_NOT_FOUND' ||
-        !isBare(specifier) ||
-        !process.argv[1]
-      ) {
+      const entrypoint = process.argv[1];
+
+      if (!isBare(specifier) || !entrypoint) {
+        throw error;
+      }
+
+      if (error?.code === 'MODULE_NOT_FOUND') {
+        return {
+          shortCircuit: true,
+          url: pathToFileURL(createRequire(entrypoint).resolve(specifier)).href,
+        };
+      }
+
+      if (error?.code !== 'ERR_MODULE_NOT_FOUND') {
         throw error;
       }
 
       return nextResolve(specifier, {
         ...context,
-        parentURL: pathToFileURL(process.argv[1]).href,
+        parentURL: pathToFileURL(entrypoint).href,
       });
     }
   },
@@ -95,10 +120,27 @@ registerHooks({
 /**
  * Wraps an ESLint config so rules that `@oxlint/migrate` would drop are
  * renamed to their Oxlint equivalents first.
+ *
+ * TypeScript configs are loaded with jiti, as ESLint 9 does, rather than with
+ * Node.js type stripping, which rejects syntax such as enums and extensionless
+ * relative imports that ESLint accepted.
  */
 export const createWrapperSource = (
   specifier: string,
-): string => `import config from ${JSON.stringify(specifier)};
+): string => `const specifier = ${JSON.stringify(specifier)};
+
+const load = async () => {
+  if (/\\.[cm]?ts$/.test(specifier)) {
+    const { createJiti } = await import('jiti');
+    const jiti = createJiti(import.meta.url, { moduleCache: false });
+    const config = await jiti.import(specifier);
+    return config?.default ?? config;
+  }
+
+  return (await import(specifier)).default;
+};
+
+const config = await load();
 
 const renames = ${JSON.stringify(ESLINT_RULE_RENAMES)};
 
@@ -136,6 +178,21 @@ export const parseSkippedRules = (stdout: string): Set<string> =>
       rule ? [rule] : [],
     ),
   );
+
+/**
+ * Returns the copy of `eslint-config-skuba` that an ESLint config at
+ * `configPath` would load: the project's own when installed, otherwise the one
+ * that dlx installs.
+ */
+export const resolveBaselineSpecifier = (configPath: string): string => {
+  try {
+    return pathToFileURL(
+      createRequire(configPath).resolve('eslint-config-skuba'),
+    ).href;
+  } catch {
+    return 'eslint-config-skuba';
+  }
+};
 
 export type MigratedConfig = {
   config: Record<string, unknown>;
