@@ -17,5 +17,5 @@ export const pathExists = async (filePath: string): Promise<boolean> => {
 };
 
 export const pathExistsSync = (filePath: string): boolean =>
-  // eslint-disable-next-line no-sync -- sync counterpart of pathExists for prompt validation
+  // eslint-disable-next-line node/no-sync -- sync counterpart of pathExists for prompt validation
   fs.existsSync(filePath);

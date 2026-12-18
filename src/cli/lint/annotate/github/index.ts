@@ -2,19 +2,19 @@ import * as Git from '@skuba-lib/api/git';
 import * as GitHub from '@skuba-lib/api/github';
 
 import { log } from '../../../../utils/logging.js';
-import type { ESLintOutput } from '../../../adapter/eslint.js';
 import type { OxfmtResult } from '../../../adapter/oxfmt.js';
+import type { OxlintOutput } from '../../../adapter/oxlint.js';
 import type { StreamInterceptor } from '../../../lint/external.js';
 import type { InternalLintResult } from '../../internal.js';
 
-import { createEslintAnnotations } from './eslint.js';
 import { createInternalAnnotations } from './internal.js';
 import { createOxfmtAnnotations } from './oxfmt.js';
+import { createOxlintAnnotations } from './oxlint.js';
 import { createTscAnnotations } from './tsc.js';
 
 export const createGitHubAnnotations = async (
   internal: InternalLintResult,
-  eslint: ESLintOutput,
+  oxlint: OxlintOutput,
   oxfmt: OxfmtResult,
   tscOk: boolean,
   tscOutputStream: StreamInterceptor,
@@ -30,12 +30,12 @@ export const createGitHubAnnotations = async (
 
   const annotations: GitHub.Annotation[] = [
     ...createInternalAnnotations(internal),
-    ...createEslintAnnotations(eslint),
+    ...createOxlintAnnotations(oxlint),
     ...createOxfmtAnnotations(oxfmt),
     ...createTscAnnotations(tscOk, tscOutputStream),
   ];
 
-  const isOk = eslint.ok && oxfmt.ok && internal.ok && tscOk;
+  const isOk = oxlint.ok && oxfmt.ok && internal.ok && tscOk;
 
   const summary = isOk
     ? '`skuba lint` passed.'

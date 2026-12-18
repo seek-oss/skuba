@@ -15,7 +15,6 @@ import type { Input } from './types.js';
 export const lint = async (
   args = process.argv.slice(2),
   tscWriteable: Writable | undefined = undefined,
-  workerThreads = true,
   options: { pendingChanges?: boolean } = {},
 ) => {
   await assertNotYarn();
@@ -24,15 +23,14 @@ export const lint = async (
     debug: hasDebugFlag(args),
     serial: hasSerialFlag(args),
     tscOutputStream: tscWriteable,
-    workerThreads,
   };
 
-  const { eslint, oxfmt, tscOk, tscOutputStream } = await externalLint(opts);
+  const { oxlint, oxfmt, tscOk, tscOutputStream } = await externalLint(opts);
   const internal = await internalLint('lint', opts);
 
   try {
     await throwOnTimeout(
-      createAnnotations(internal, eslint, oxfmt, tscOk, tscOutputStream),
+      createAnnotations(internal, oxlint, oxfmt, tscOk, tscOutputStream),
       { s: 30 },
     );
   } catch (err) {
@@ -40,19 +38,19 @@ export const lint = async (
     log.subtle(inspect(err));
   }
 
-  if (!internal.ok || !eslint.ok || !oxfmt.ok || !tscOk) {
+  if (!internal.ok || !oxlint.ok || !oxfmt.ok || !tscOk) {
     process.exitCode = 1;
 
     const tools = [
       ...(internal.ok ? [] : ['skuba']),
-      ...(eslint.ok ? [] : ['ESLint']),
+      ...(oxlint.ok ? [] : ['Oxlint']),
       ...(oxfmt.ok ? [] : ['Oxfmt']),
       ...(tscOk ? [] : ['tsc']),
     ];
 
     log.err(`${tools.join(', ')} found issues that require triage.`);
 
-    if (internal.fixable || eslint.fixable || !oxfmt.ok) {
+    if (internal.fixable || oxlint.fixable || !oxfmt.ok) {
       log.newline();
       log.warn(
         `Try running ${log.bold('pnpm exec skuba format')} to fix them.`,
@@ -62,7 +60,7 @@ export const lint = async (
 
   await autofix({
     debug: opts.debug,
-    eslint: eslint.fixable,
+    oxlint: oxlint.fixable,
     oxfmt: !oxfmt.ok,
     internal: internal.fixable,
     // An upgrade may already have written patches. Push them even when this

@@ -116,7 +116,7 @@ In this mode `skuba init`:
   guidance; the existing repository is reused.
 - Leaves configuration that the workspace root owns in place rather than
   duplicating it into the project: `.gitignore`, `.prettierignore`,
-  `.prettierrc.js`, `eslint.config.js`, `.dockerignore`, `.npmrc`, `.nvmrc`,
+  `.prettierrc.js`, `oxlint.config.ts`, `.dockerignore`, `.npmrc`, `.nvmrc`,
   Renovate config, and the `.github` and `.vscode` directories.
 - Registers the project in the root `pnpm-workspace.yaml` when it isn't already
   matched by an existing glob, and installs dependencies against the root
@@ -202,7 +202,6 @@ Familiarise yourself with the directory structure that **skuba** has created:
 ├── .gitignore
 ├── .nvmrc
 ├── Dockerfile
-├── eslint.config.js
 ├── oxfmt.config.ts
 ├── README.md
 ├── docker-compose.yml

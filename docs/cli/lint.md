@@ -7,10 +7,10 @@ nav_order: 5
 
 ---
 
-SEEK's Technical Guidelines [prescribe ESLint] for code analysis and the [eslint-config-seek] preset in particular.
-**skuba** uses a combination of [ESLint], [Oxfmt] and [tsc] to enforce code quality.
+**skuba** uses a combination of [Oxlint], [Oxfmt] and [tsc] to enforce code quality,
+with SEEK's shared [oxc-config-seek] preset.
 
-See our [ESLint deep dive] for guidance on resolving linting issues and customising linting rules.
+See our [Oxlint deep dive] for guidance on resolving linting issues and customising linting rules.
 
 ---
 
@@ -23,7 +23,7 @@ This command should be run locally before pushing code to a remote branch.
 ```shell
 skuba format
 
-# ESLint
+# Oxlint
 # Processed X files in 1.23s.
 #
 # Oxfmt
@@ -45,7 +45,7 @@ This command should be run in CI to verify that [`skuba format`] was applied and
 ```shell
 skuba lint
 
-# ESLint   │ Processed 123 files in 1.23s.
+# Oxlint   │ Processed 123 files in 1.23s.
 # Oxfmt    │ Finished in 1.23s on 123 files using 8 threads.
 # tsc      │ TSFILE: /lib/tsconfig.tsbuildinfo
 # tsc      │ tsc --noEmit exited with code 0
@@ -101,12 +101,11 @@ See [`skuba migrate node`] for more information on this feature and how to use i
 [active LTS version]: https://nodejs.org/en/about/previous-releases#nodejs-releases
 [Buildkite annotations]: ../deep-dives/buildkite.md#buildkite-annotations
 [CPU core count]: https://nodejs.org/api/os.html#os_os_cpus
-[eslint deep dive]: ../deep-dives/eslint.md
-[eslint-config-seek]: https://github.com/seek-oss/eslint-config-seek
-[ESLint]: https://eslint.org/
+[oxc-config-seek]: https://github.com/seek-oss/oxc-config-seek
+[Oxlint]: https://oxc.rs/docs/guide/usage/linter.html
+[Oxlint deep dive]: ../deep-dives/oxlint.md
 [GitHub annotations]: ../deep-dives/github.md#github-annotations
 [GitHub autofixes]: ../deep-dives/github.md#github-autofixes
-[prescribe ESLint]: https://myseek.atlassian.net/wiki/spaces/AA/pages/2358346041/#TypeScript
 [Oxfmt]: https://oxc.rs/docs/guide/usage/formatter.html
 [template]: ../templates/index.md
 [tsc]: https://www.typescriptlang.org/docs/handbook/compiler-options.html

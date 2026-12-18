@@ -7,9 +7,12 @@ nav_order: 5
 
 ---
 
-`eslint-plugin-skuba` is bundled with `skuba` and `eslint-config-skuba` by default.
+> **skuba** now lints with [Oxlint](../deep-dives/oxlint.md) and no longer bundles `eslint-plugin-skuba`.
+> Its rules rely on TypeScript type information, which Oxlint JS plugins cannot access yet,
+> so they are not enforced by `skuba lint`.
+> The plugin remains available for projects that still run ESLint.
 
-It can be configured manually outside of these contexts:
+`eslint-plugin-skuba` can be configured in an ESLint config:
 
 ```console
 pnpm install --dev eslint-plugin-skuba
