@@ -84,6 +84,7 @@ describe('patchPnpmWorkspace', () => {
         - eslint-config-skuba # Managed by skuba
         - eslint-plugin-skuba # Managed by skuba
         - oxc-config-seek # Managed by skuba
+        - oxlint-config-skuba # Managed by skuba
         - pnpm-plugin-skuba # Managed by skuba
         - skuba # Managed by skuba
         - skuba-dive # Managed by skuba
@@ -101,6 +102,9 @@ describe('patchPnpmWorkspace', () => {
         - eslint-config-skuba # Managed by skuba
         - oxc-config-seek # Managed by skuba
         - oxfmt # Managed by skuba
+        - oxlint # Managed by skuba
+        - oxlint-config-skuba # Managed by skuba
+        - oxlint-tsgolint # Managed by skuba
         - publint # Managed by skuba
         - rolldown # Managed by skuba
         - tsconfig-seek # Managed by skuba
@@ -204,6 +208,9 @@ trustPolicyExclude:
         - eslint-config-skuba # Managed by skuba
         - oxc-config-seek # Managed by skuba
         - oxfmt # Managed by skuba
+        - oxlint # Managed by skuba
+        - oxlint-config-skuba # Managed by skuba
+        - oxlint-tsgolint # Managed by skuba
         - publint # Managed by skuba
         - rolldown # Managed by skuba
         - tsconfig-seek # Managed by skuba
@@ -224,6 +231,7 @@ trustPolicyExclude:
         - eslint-config-skuba # Managed by skuba
         - eslint-plugin-skuba # Managed by skuba
         - oxc-config-seek # Managed by skuba
+        - oxlint-config-skuba # Managed by skuba
         - pnpm-plugin-skuba # Managed by skuba
         - skuba # Managed by skuba
         - skuba-dive # Managed by skuba
@@ -298,6 +306,9 @@ trustPolicyExclude:
         - eslint-config-skuba # Managed by skuba
         - oxc-config-seek # Managed by skuba
         - oxfmt # Managed by skuba
+        - oxlint # Managed by skuba
+        - oxlint-config-skuba # Managed by skuba
+        - oxlint-tsgolint # Managed by skuba
         - publint # Managed by skuba
         - rolldown # Managed by skuba
         - tsconfig-seek # Managed by skuba
@@ -330,6 +341,7 @@ trustPolicyExclude:
         - eslint-config-skuba # Managed by skuba
         - eslint-plugin-skuba # Managed by skuba
         - oxc-config-seek # Managed by skuba
+        - oxlint-config-skuba # Managed by skuba
         - pnpm-plugin-skuba # Managed by skuba
         - skuba # Managed by skuba
         - skuba-dive # Managed by skuba
@@ -387,6 +399,7 @@ packageManagerStrictVersion: false`,
         - eslint-config-skuba # Managed by skuba
         - eslint-plugin-skuba # Managed by skuba
         - oxc-config-seek # Managed by skuba
+        - oxlint-config-skuba # Managed by skuba
         - pnpm-plugin-skuba # Managed by skuba
         - skuba # Managed by skuba
         - skuba-dive # Managed by skuba
@@ -404,6 +417,9 @@ packageManagerStrictVersion: false`,
         - eslint-config-skuba # Managed by skuba
         - oxc-config-seek # Managed by skuba
         - oxfmt # Managed by skuba
+        - oxlint # Managed by skuba
+        - oxlint-config-skuba # Managed by skuba
+        - oxlint-tsgolint # Managed by skuba
         - publint # Managed by skuba
         - rolldown # Managed by skuba
         - tsconfig-seek # Managed by skuba
@@ -457,6 +473,9 @@ allowBuilds:
         - eslint-config-skuba # Managed by skuba
         - oxc-config-seek # Managed by skuba
         - oxfmt # Managed by skuba
+        - oxlint # Managed by skuba
+        - oxlint-config-skuba # Managed by skuba
+        - oxlint-tsgolint # Managed by skuba
         - publint # Managed by skuba
         - rolldown # Managed by skuba
         - tsconfig-seek # Managed by skuba
@@ -491,6 +510,7 @@ allowBuilds:
         - eslint-config-skuba # Managed by skuba
         - eslint-plugin-skuba # Managed by skuba
         - oxc-config-seek # Managed by skuba
+        - oxlint-config-skuba # Managed by skuba
         - pnpm-plugin-skuba # Managed by skuba
         - skuba # Managed by skuba
         - skuba-dive # Managed by skuba
@@ -546,6 +566,7 @@ somelistSection:
         - eslint-config-skuba # Managed by skuba
         - eslint-plugin-skuba # Managed by skuba
         - oxc-config-seek # Managed by skuba
+        - oxlint-config-skuba # Managed by skuba
         - pnpm-plugin-skuba # Managed by skuba
         - skuba # Managed by skuba
         - skuba-dive # Managed by skuba
@@ -578,6 +599,9 @@ somelistSection:
         - eslint-config-skuba # Managed by skuba
         - oxc-config-seek # Managed by skuba
         - oxfmt # Managed by skuba
+        - oxlint # Managed by skuba
+        - oxlint-config-skuba # Managed by skuba
+        - oxlint-tsgolint # Managed by skuba
         - publint # Managed by skuba
         - rolldown # Managed by skuba
         - tsconfig-seek # Managed by skuba
@@ -646,6 +670,9 @@ trustPolicy: off
         - eslint-config-skuba # Managed by skuba
         - oxc-config-seek # Managed by skuba
         - oxfmt # Managed by skuba
+        - oxlint # Managed by skuba
+        - oxlint-config-skuba # Managed by skuba
+        - oxlint-tsgolint # Managed by skuba
         - publint # Managed by skuba
         - rolldown # Managed by skuba
         - tsconfig-seek # Managed by skuba
@@ -680,6 +707,7 @@ trustPolicy: off
         - eslint-config-skuba # Managed by skuba
         - eslint-plugin-skuba # Managed by skuba
         - oxc-config-seek # Managed by skuba
+        - oxlint-config-skuba # Managed by skuba
         - pnpm-plugin-skuba # Managed by skuba
         - skuba # Managed by skuba
         - skuba-dive # Managed by skuba

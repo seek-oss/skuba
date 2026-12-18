@@ -1,0 +1,61 @@
+{
+  "name": "oxlint-config-skuba",
+  "version": "0.0.0",
+  "private": false,
+  "description": "Oxlint config for skuba",
+  "homepage": "https://github.com/seek-oss/skuba/tree/main/packages/oxlint-config-skuba#readme",
+  "bugs": {
+    "url": "https://github.com/seek-oss/skuba/issues"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/seek-oss/skuba.git",
+    "directory": "packages/oxlint-config-skuba"
+  },
+  "files": [
+    "lib"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./lib/index.mjs",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "pnpm skuba build-package",
+    "format": "pnpm --silent skuba format",
+    "lint": "pnpm --silent skuba lint",
+    "skuba": "node ../../lib/skuba",
+    "test:ci": "echo \"No tests\""
+  },
+  "dependencies": {
+    "oxc-config-seek": "2.0.0-fix-release-workflow-20261218005504"
+  },
+  "devDependencies": {
+    "oxlint": "~1.98.0",
+    "oxlint-tsgolint": "~7.0.2009",
+    "typescript": "~6.0.3"
+  },
+  "peerDependencies": {
+    "oxlint": ">=1.80.0",
+    "oxlint-tsgolint": ">=7.0.2001",
+    "typescript": ">=5.5.4"
+  },
+  "devEngines": {
+    "packageManager": {
+      "name": "pnpm",
+      "version": "12.23.0",
+      "onFail": "error"
+    }
+  },
+  "engines": {
+    "node": ">=24.11.0"
+  },
+  "skuba": {
+    "entryPoint": "index.js",
+    "template": "oss-npm-package",
+    "type": "package",
+    "version": "16.5.0"
+  }
+}

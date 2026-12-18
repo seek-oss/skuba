@@ -125,6 +125,7 @@ describe('removePnpmPlugin', () => {
         - eslint-config-skuba # Managed by skuba
         - eslint-plugin-skuba # Managed by skuba
         - oxc-config-seek # Managed by skuba
+        - oxlint-config-skuba # Managed by skuba
         - pnpm-plugin-skuba # Managed by skuba
         - skuba # Managed by skuba
         - skuba-dive # Managed by skuba
@@ -142,6 +143,9 @@ describe('removePnpmPlugin', () => {
         - eslint-config-skuba # Managed by skuba
         - oxc-config-seek # Managed by skuba
         - oxfmt # Managed by skuba
+        - oxlint # Managed by skuba
+        - oxlint-config-skuba # Managed by skuba
+        - oxlint-tsgolint # Managed by skuba
         - publint # Managed by skuba
         - rolldown # Managed by skuba
         - tsconfig-seek # Managed by skuba
@@ -204,6 +208,7 @@ configDependencies:
         - eslint-config-skuba # Managed by skuba
         - eslint-plugin-skuba # Managed by skuba
         - oxc-config-seek # Managed by skuba
+        - oxlint-config-skuba # Managed by skuba
         - pnpm-plugin-skuba # Managed by skuba
         - skuba # Managed by skuba
         - skuba-dive # Managed by skuba
@@ -221,6 +226,9 @@ configDependencies:
         - eslint-config-skuba # Managed by skuba
         - oxc-config-seek # Managed by skuba
         - oxfmt # Managed by skuba
+        - oxlint # Managed by skuba
+        - oxlint-config-skuba # Managed by skuba
+        - oxlint-tsgolint # Managed by skuba
         - publint # Managed by skuba
         - rolldown # Managed by skuba
         - tsconfig-seek # Managed by skuba
