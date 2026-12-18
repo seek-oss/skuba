@@ -94,7 +94,7 @@ renames rules in disable comments that Oxlint knows by a different name,
 and warns about rules that Oxlint does not support.
 
 **skuba** no longer depends on ESLint.
-To read a custom config, the migration installs ESLint, `eslint-config-skuba` and `@oxlint/migrate` with `pnpm dlx`,
+To read a custom config, the migration installs ESLint, `eslint-config-skuba`, `@oxlint/migrate` and `jiti` with `pnpm dlx`,
 applying the release age and trust policy settings from `pnpm-plugin-skuba`.
 A config that only re-exports `eslint-config-skuba` is migrated without this step.
 
