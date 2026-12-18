@@ -24,10 +24,11 @@ you can extend your `oxlint.config.ts`:
 
 ```typescript
 import { defineConfig } from 'oxlint';
-import skuba from 'oxlint-config-skuba';
+import skuba, { ignorePatterns } from 'oxlint-config-skuba';
 
 export default defineConfig({
   extends: [skuba],
+  ignorePatterns,
   overrides: [
     {
       files: ['**/*'],
@@ -38,6 +39,10 @@ export default defineConfig({
   ],
 });
 ```
+
+Oxlint does not inherit `ignorePatterns` through `extends`,
+so keep `ignorePatterns` from `oxlint-config-skuba` in your root config to skip build output such as `lib/` and `dist/`.
+Spread it to add your own patterns: `ignorePatterns: [...ignorePatterns, 'generated/']`.
 
 Add rule changes under `overrides` rather than top-level `rules`.
 The shared config sets many rules in file-specific overrides,

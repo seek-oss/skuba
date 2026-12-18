@@ -141,6 +141,7 @@ exports[`unfixable 1`] = `
 Oxlint │ Processed 2 files in <random>s.
 Oxlint │ a/a/a.ts
   8:3  error  Unexpected console statement.  eslint/no-console
+       Delete this console statement.
 
 d.js
   1:1  error  Unexpected token
@@ -185,6 +186,7 @@ Options: { context: 'skuba-lint', scopeContextToStep: true, style: 'error' }
 \`\`\`term
 a/a/a.ts
   8:3  error  Unexpected console statement.  eslint/no-console
+       Delete this console statement.
 
 d.js
   1:1  error  Unexpected token

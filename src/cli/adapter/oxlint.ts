@@ -62,9 +62,15 @@ const formatDiagnostic = (diagnostic: OxlintDiagnostic) => {
       : styleText('yellow', 'warning');
   const rule = ruleNameFromCode(diagnostic.code);
 
-  return `  ${styleText('dim', position)}  ${severity}  ${diagnostic.message}${
+  const line = `  ${styleText('dim', position)}  ${severity}  ${diagnostic.message}${
     rule ? `  ${styleText('dim', rule)}` : ''
   }`;
+
+  // Oxlint puts configured messages, such as those of `no-restricted-imports`,
+  // in `help` rather than `message`.
+  return diagnostic.help
+    ? `${line}\n${' '.repeat(4 + position.length)}${styleText('dim', diagnostic.help)}`
+    : line;
 };
 
 export const formatDiagnostics = (diagnostics: OxlintDiagnostic[]): string => {
@@ -95,8 +101,16 @@ export const formatDiagnostics = (diagnostics: OxlintDiagnostic[]): string => {
 };
 
 const parseReport = (stdout: string): OxlintJsonReport | undefined => {
+  // Oxlint may print plain text, such as a notice that no files were found,
+  // ahead of the JSON report.
+  const start = stdout.indexOf('{');
+
+  if (start === -1) {
+    return undefined;
+  }
+
   try {
-    const parsed = JSON.parse(stdout) as unknown;
+    const parsed = JSON.parse(stdout.slice(start)) as unknown;
 
     if (
       typeof parsed === 'object' &&
@@ -143,6 +157,7 @@ export const runOxlint = async (
     '--config',
     configFile,
     '--format=json',
+    '--no-error-on-unmatched-pattern',
     '--report-unused-disable-directives',
     ...(mode === 'format' ? ['--fix'] : []),
   ];

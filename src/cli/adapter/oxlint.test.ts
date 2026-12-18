@@ -130,6 +130,44 @@ describe('runOxlint', () => {
     );
   });
 
+  it('succeeds when there are no files to lint', async () => {
+    await writeFixture('.oxlintrc.json', CONFIG);
+
+    const result = await runOxlint(
+      'lint',
+      logger,
+      path.join(dir, '.oxlintrc.json'),
+    );
+
+    expect(result.ok).toBe(true);
+    expect(output()).toBe('Processed 0 files in <time>.');
+  });
+
+  it('prints configured rule messages', async () => {
+    await writeFixture(
+      '.oxlintrc.json',
+      JSON.stringify({
+        categories: { correctness: 'off' },
+        rules: {
+          'no-restricted-imports': [
+            'error',
+            { paths: [{ name: 'fs', message: 'Prefer fs-extra.' }] },
+          ],
+        },
+      }),
+    );
+    await writeFixture('a.js', "import fs from 'fs';\nexport default fs;\n");
+
+    const result = await runOxlint(
+      'lint',
+      logger,
+      path.join(dir, '.oxlintrc.json'),
+    );
+
+    expect(result.ok).toBe(false);
+    expect(output()).toContain('      Prefer fs-extra.');
+  });
+
   it('applies fixes in format mode', async () => {
     await writeFixture('.oxlintrc.json', CONFIG);
     await writeFixture('a.js', 'var a = 1;\nexport default a;\n');
@@ -196,6 +234,7 @@ describe('formatDiagnostics', () => {
             code: 'eslint(no-console)',
             severity: 'warning',
             filename: 'src/b.ts',
+            help: 'Delete this console statement.',
             labels: [{ span: { offset: 10, length: 11, line: 2, column: 3 } }],
           },
           {
@@ -214,6 +253,7 @@ describe('formatDiagnostics', () => {
 
       src/b.ts
         2:3  warning  Unexpected console statement.  eslint/no-console
+             Delete this console statement.
 
       ✖ 3 problems (2 errors, 1 warning)"
     `);
