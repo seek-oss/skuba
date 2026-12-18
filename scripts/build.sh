@@ -11,4 +11,5 @@ pnpm --parallel \
   --filter eslint-config-skuba \
   --filter eslint-plugin-skuba \
   --filter changesets-changelog \
+  --filter oxlint-config-skuba \
   build
