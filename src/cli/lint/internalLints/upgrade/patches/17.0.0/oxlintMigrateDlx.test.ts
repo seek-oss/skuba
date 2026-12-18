@@ -1,0 +1,220 @@
+import os from 'os';
+import path from 'path';
+import { pathToFileURL } from 'url';
+
+import { execa } from 'execa';
+import fs from 'fs-extra';
+import { defaultConfig } from 'pnpm-plugin-skuba';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { createExec } from '../../../../../../utils/exec.js';
+import { detectPnpmMajorVersion } from '../../../../../../utils/pnpmVersion.js';
+
+import {
+  DLX_PACKAGES,
+  RESOLVE_HOOK_SOURCE,
+  createOxlintMigrateRunner,
+  createWrapperSource,
+  parseSkippedRules,
+  pnpmDlxConfigFlags,
+} from './oxlintMigrateDlx.js';
+
+vi.mock('../../../../../../utils/exec.js');
+vi.mock('../../../../../../utils/pnpmVersion.js');
+
+let tempDir: string;
+
+beforeEach(async () => {
+  tempDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'skuba-test-'));
+});
+
+afterEach(async () => {
+  vi.resetAllMocks();
+  await fs.promises.rm(tempDir, { force: true, recursive: true });
+});
+
+const write = async (filePath: string, contents: string) => {
+  await fs.promises.mkdir(path.dirname(filePath), { recursive: true });
+  await fs.promises.writeFile(filePath, contents);
+};
+
+describe('DLX_PACKAGES', () => {
+  it('keeps @oxlint/migrate in step with oxlint', async () => {
+    const packageJson = JSON.parse(
+      await fs.promises.readFile(
+        path.join(import.meta.dirname, '../../../../../../../package.json'),
+        'utf8',
+      ),
+    ) as { dependencies: Record<string, string> };
+
+    expect(DLX_PACKAGES['@oxlint/migrate']).toBe(
+      packageJson.dependencies.oxlint,
+    );
+  });
+});
+
+describe('pnpmDlxConfigFlags', () => {
+  it('passes the supply-chain settings from pnpm-plugin-skuba', () => {
+    const flags = pnpmDlxConfigFlags(defaultConfig);
+
+    expect(flags).toContain('--config.blockExoticSubdeps=true');
+    expect(flags).toContain(
+      `--config.minimumReleaseAge=${defaultConfig.minimumReleaseAge}`,
+    );
+    expect(flags).toContain('--config.trustPolicy=no-downgrade');
+
+    for (const name of defaultConfig.minimumReleaseAgeExclude) {
+      expect(flags).toContain(`--config.minimumReleaseAgeExclude=${name}`);
+    }
+
+    for (const name of defaultConfig.trustPolicyExclude) {
+      expect(flags).toContain(`--config.trustPolicyExclude=${name}`);
+    }
+  });
+
+  it('ignores settings that cannot be passed on the command line', () => {
+    expect(
+      pnpmDlxConfigFlags({
+        allowBuilds: { esbuild: true },
+        publicHoistPattern: ['eslint'],
+        strictDepBuilds: true,
+      }),
+    ).toStrictEqual([]);
+  });
+});
+
+describe('parseSkippedRules', () => {
+  it('reads the skipped rules from --details output', () => {
+    const stdout = `
+✨ /tmp/out.json created with 149 rules.
+
+   Skipped 3 rules:
+     - 1 Nursery
+       - @typescript-eslint/prefer-optional-chain
+     - 2 Unsupported
+       - import-x/no-unresolved: Will always contain false positives due to module resolution complexity.
+       - quotes: Deprecated stylistic rule, can be used via the stylistic eslint plugin as a JS Plugin if necessary.
+
+👉 Re-run with flags to include more:
+     npx @oxlint/migrate eslint.config.js --with-nursery
+`;
+
+    expect(parseSkippedRules(stdout)).toStrictEqual(
+      new Set([
+        '@typescript-eslint/prefer-optional-chain',
+        'import-x/no-unresolved',
+        'quotes',
+      ]),
+    );
+  });
+});
+
+describe('createWrapperSource', () => {
+  it('renames rules that @oxlint/migrate would drop', async () => {
+    const configPath = path.join(tempDir, 'eslint.config.mjs');
+    const wrapperPath = path.join(tempDir, 'wrapper.mjs');
+
+    await write(
+      configPath,
+      `export default [
+  { ignores: ['lib/'] },
+  { rules: { 'no-sync': 'error', 'no-console': 'warn' } },
+];
+`,
+    );
+    await write(
+      wrapperPath,
+      createWrapperSource(pathToFileURL(configPath).href),
+    );
+
+    const { default: config } = (await import(
+      pathToFileURL(wrapperPath).href
+    )) as { default: unknown };
+
+    expect(config).toStrictEqual([
+      { ignores: ['lib/'] },
+      { rules: { 'n/no-sync': 'error', 'no-console': 'warn' } },
+    ]);
+  });
+});
+
+describe('RESOLVE_HOOK_SOURCE', () => {
+  it('falls back to resolving bare imports from the entrypoint', async () => {
+    const hookPath = path.join(tempDir, 'hook.mjs');
+    const entryPath = path.join(tempDir, 'dlx/entry.mjs');
+    const configPath = path.join(tempDir, 'consumer/eslint.config.mjs');
+
+    await write(hookPath, RESOLVE_HOOK_SOURCE);
+    await write(
+      path.join(tempDir, 'dlx/node_modules/fake-config/package.json'),
+      JSON.stringify({ name: 'fake-config', type: 'module', main: 'index.js' }),
+    );
+    await write(
+      path.join(tempDir, 'dlx/node_modules/fake-config/index.js'),
+      "export default 'from dlx';\n",
+    );
+    await write(configPath, "export { default } from 'fake-config';\n");
+    await write(
+      entryPath,
+      `const { default: value } = await import(process.argv[2]);\nconsole.log(value);\n`,
+    );
+
+    const stdout = (
+      await execa(process.execPath, [
+        `--import=${pathToFileURL(hookPath).href}`,
+        entryPath,
+        pathToFileURL(configPath).href,
+      ])
+    ).stdout;
+
+    expect(stdout.trim()).toBe('from dlx');
+  });
+});
+
+describe('createOxlintMigrateRunner', () => {
+  it('runs @oxlint/migrate through pnpm dlx', async () => {
+    vi.mocked(detectPnpmMajorVersion).mockResolvedValue(11);
+
+    const execInRoot = vi.fn(async (_command: string, ...args: string[]) => {
+      await write(args.at(-1)!, JSON.stringify({ rules: { eqeqeq: 'error' } }));
+      return { stdout: '       - quotes: Deprecated.\n' };
+    });
+    vi.mocked(createExec).mockReturnValue(execInRoot as never);
+
+    const runner = await createOxlintMigrateRunner(tempDir);
+
+    await expect(runner.migrate('eslint-config-skuba')).resolves.toStrictEqual({
+      config: { rules: { eqeqeq: 'error' } },
+      skippedRules: new Set(['quotes']),
+    });
+
+    const [command, ...args] = execInRoot.mock.calls[0]!;
+
+    expect(command).toBe('pnpm');
+    expect(args).toContain(
+      `--config.minimumReleaseAge=${defaultConfig.minimumReleaseAge}`,
+    );
+    expect(args).toContain('--package=eslint-config-skuba@^10.0.0');
+    expect(args.slice(args.indexOf('dlx'), args.indexOf('dlx') + 2)).toEqual([
+      'dlx',
+      'migrate',
+    ]);
+
+    const [options] = vi.mocked(createExec).mock.calls[0]!;
+
+    expect(options).toMatchObject({
+      cwd: tempDir,
+      env: { NODE_OPTIONS: expect.stringContaining('--import=file://') },
+    });
+
+    const wrapperPath = args[args.indexOf('migrate') + 1]!;
+
+    await expect(fs.promises.readFile(wrapperPath, 'utf8')).resolves.toContain(
+      `import config from "eslint-config-skuba";`,
+    );
+
+    await runner.cleanup();
+
+    await expect(fs.promises.access(wrapperPath)).rejects.toThrow();
+  });
+});

@@ -11,6 +11,7 @@ import { globFiles } from '../../../../../../utils/glob.js';
 import { log } from '../../../../../../utils/logging.js';
 import { patchPnpmWorkspace } from '../../../patchPnpmWorkspace.js';
 import type { PatchFunction, PatchReturnType } from '../../index.js';
+import { isPlainObject, serializeTsValue } from '../../serializeTs.js';
 
 const GLOB_IGNORE = ['**/.git', '**/node_modules'];
 
@@ -52,56 +53,6 @@ export default defineConfig({
 type ConfigDiff =
   | { key: string; type: 'arraySpread'; extras: unknown[] }
   | { key: string; type: 'value'; value: unknown };
-
-const isPlainObject = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
-
-const isIdentifier = (key: string): boolean => /^[A-Za-z_$][\w$]*$/.test(key);
-
-const serializeTsValue = (value: unknown, indentLevel: number): string => {
-  const indent = '  '.repeat(indentLevel);
-  const nested = '  '.repeat(indentLevel + 1);
-
-  if (value === null) {
-    return 'null';
-  }
-
-  if (typeof value === 'boolean' || typeof value === 'number') {
-    return String(value);
-  }
-
-  if (typeof value === 'string') {
-    return `'${value.replaceAll('\\', '\\\\').replaceAll("'", "\\'")}'`;
-  }
-
-  if (Array.isArray(value)) {
-    if (value.length === 0) {
-      return '[]';
-    }
-
-    return `[\n${value
-      .map((item) => `${nested}${serializeTsValue(item, indentLevel + 1)},`)
-      .join('\n')}\n${indent}]`;
-  }
-
-  if (isPlainObject(value)) {
-    const entries = Object.entries(value);
-    if (entries.length === 0) {
-      return '{}';
-    }
-
-    return `{\n${entries
-      .map(([key, nestedValue]) => {
-        const serializedKey = isIdentifier(key)
-          ? key
-          : serializeTsValue(key, 0);
-        return `${nested}${serializedKey}: ${serializeTsValue(nestedValue, indentLevel + 1)},`;
-      })
-      .join('\n')}\n${indent}}`;
-  }
-
-  return 'undefined';
-};
 
 const getArrayExtras = (migrated: unknown[], seek: unknown[]): unknown[] => {
   const seekSet = new Set(seek.map((item) => JSON.stringify(item)));
