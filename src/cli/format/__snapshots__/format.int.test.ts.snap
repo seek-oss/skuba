@@ -107,6 +107,10 @@ Patch skipped: Unbundle tsdown.config files to avoid shipping translations and C
 
 Patch skipped: Replace skuba release with semantic-release - no skuba release usage found upgrade-skuba
 
+Patch skipped: Migrate ESLint config to Oxlint - no ESLint config files found upgrade-skuba
+
+Patch skipped: Rename rules in ESLint disable comments for Oxlint - no ESLint disable comments to rename upgrade-skuba
+
 skuba update complete. upgrade-skuba
 
 Processed skuba lints in <random>s.
@@ -261,6 +265,10 @@ Patch skipped: Unbundle tsdown.config files to avoid shipping translations and C
 
 Patch skipped: Replace skuba release with semantic-release - no skuba release usage found upgrade-skuba
 
+Patch skipped: Migrate ESLint config to Oxlint - no ESLint config files found upgrade-skuba
+
+Patch skipped: Rename rules in ESLint disable comments for Oxlint - no ESLint disable comments to rename upgrade-skuba
+
 skuba update complete. upgrade-skuba
 
 Processed skuba lints in <random>s.
@@ -387,6 +395,10 @@ Patch skipped: Unbundle tsdown.config files to avoid shipping translations and C
 
 Patch skipped: Replace skuba release with semantic-release - no skuba release usage found upgrade-skuba
 
+Patch skipped: Migrate ESLint config to Oxlint - no ESLint config files found upgrade-skuba
+
+Patch skipped: Rename rules in ESLint disable comments for Oxlint - no ESLint disable comments to rename upgrade-skuba
+
 skuba update complete. upgrade-skuba
 
 Processed skuba lints in <random>s.
@@ -509,6 +521,10 @@ Patch applied: Migrate Node.js 26 upgrade-skuba
 Patch skipped: Unbundle tsdown.config files to avoid shipping translations and CSS in packages that use tsdown for non-translation purposes - no tsdown.config files found upgrade-skuba
 
 Patch skipped: Replace skuba release with semantic-release - no skuba release usage found upgrade-skuba
+
+Patch skipped: Migrate ESLint config to Oxlint - no ESLint config files found upgrade-skuba
+
+Patch skipped: Rename rules in ESLint disable comments for Oxlint - no ESLint disable comments to rename upgrade-skuba
 
 skuba update complete. upgrade-skuba
 

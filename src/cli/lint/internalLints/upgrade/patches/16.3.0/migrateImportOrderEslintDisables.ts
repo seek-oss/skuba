@@ -15,7 +15,7 @@ const SOURCE_FILE_GLOB = '**/*.{ts,tsx,mts,cts}';
 
 const IMPORT_ORDER_RULES = new Set(['import-x/order', 'import/order']);
 
-type EslintDirective =
+export type EslintDirective =
   | 'disable-next-line'
   | 'disable-line'
   | 'disable'
@@ -31,7 +31,7 @@ const ESLINT_DIRECTIVES = new Set<string>([
 const isEslintDirective = (token: string): token is EslintDirective =>
   ESLINT_DIRECTIVES.has(token);
 
-type ParsedEslintDisableComment = {
+export type ParsedEslintDisableComment = {
   style: 'line' | 'block';
   directive: EslintDirective;
   rules: string[];
@@ -57,7 +57,7 @@ const parseCommentFrame = (
   return null;
 };
 
-const parseEslintDisableComment = (
+export const parseEslintDisableComment = (
   commentText: string,
 ): ParsedEslintDisableComment | null => {
   const frame = parseCommentFrame(commentText);
@@ -104,7 +104,7 @@ const parseEslintDisableComment = (
   };
 };
 
-const formatComment = (style: 'line' | 'block', body: string): string =>
+export const formatComment = (style: 'line' | 'block', body: string): string =>
   style === 'block' ? `/* ${body} */` : `// ${body}`;
 
 const formatOxfmtIgnore = (style: 'line' | 'block'): string =>
@@ -113,7 +113,7 @@ const formatOxfmtIgnore = (style: 'line' | 'block'): string =>
 const formatReasonComment = (style: 'line' | 'block', reason: string): string =>
   formatComment(style, reason);
 
-const formatEslintComment = (
+export const formatEslintComment = (
   parsed: ParsedEslintDisableComment,
   rules: string[],
 ): string => {
