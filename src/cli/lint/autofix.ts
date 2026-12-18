@@ -11,8 +11,8 @@ import { isCiEnv } from '../../utils/env.js';
 import { createLogger, log } from '../../utils/logging.js';
 import { hasNpmrcSecret } from '../../utils/npmrc.js';
 import { throwOnTimeout } from '../../utils/wait.js';
-import { runESLint } from '../adapter/eslint.js';
 import { runOxfmt } from '../adapter/oxfmt.js';
+import { runOxlint } from '../adapter/oxlint.js';
 import { createDestinationFileReader } from '../configure/analysis/project.js';
 
 import { internalLint } from './internal.js';
@@ -244,7 +244,7 @@ const getNpmrcSecretIgnores = async (
 interface AutofixParameters {
   debug: Input['debug'];
 
-  eslint: boolean;
+  oxlint: boolean;
   oxfmt: boolean;
   internal: boolean;
 
@@ -254,13 +254,13 @@ interface AutofixParameters {
    */
   pendingChanges?: boolean;
 
-  eslintConfigFile?: string;
+  oxlintConfigFile?: string;
 }
 
 export const autofix = async (params: AutofixParameters): Promise<void> => {
   const dir = process.cwd();
 
-  const rerunTools = params.eslint || params.oxfmt || params.internal;
+  const rerunTools = params.oxlint || params.oxfmt || params.internal;
 
   if (!rerunTools && !params.pendingChanges) {
     return;
@@ -287,7 +287,7 @@ export const autofix = async (params: AutofixParameters): Promise<void> => {
       log.warn(
         `Attempting to autofix issues (${[
           params.internal ? 'skuba' : undefined,
-          params.internal || params.eslint ? 'ESLint' : undefined,
+          params.internal || params.oxlint ? 'Oxlint' : undefined,
           'Oxfmt', // Oxfmt is always run
         ]
           .filter((s) => s !== undefined)
@@ -300,12 +300,12 @@ export const autofix = async (params: AutofixParameters): Promise<void> => {
         await internalLint('format');
       }
 
-      if (params.internal || params.eslint) {
-        await runESLint('format', logger, params.eslintConfigFile);
+      if (params.internal || params.oxlint) {
+        await runOxlint('format', logger, params.oxlintConfigFile);
       }
 
       // Unconditionally re-run oxfmt; reaching here means we have pre-existing
-      // format violations or may have created new ones through ESLint/internal fixes.
+      // format violations or may have created new ones through Oxlint/internal fixes.
       await runOxfmt('format', logger);
     } else {
       log.warn('Pushing skuba upgrade...');

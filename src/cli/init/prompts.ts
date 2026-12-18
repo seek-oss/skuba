@@ -156,6 +156,7 @@ const validateProjectDir = (
     return 'Must be a directory inside the workspace root';
   }
 
+  // eslint-disable-next-line node/no-sync -- prompt validation is synchronous
   return pathExistsSync(nodePath.join(workspaceRoot, relative))
     ? `'${relative.split(nodePath.sep).join('/')}' is an existing directory`
     : undefined;
@@ -200,6 +201,7 @@ const promptStandaloneFields = async (): Promise<PromptedProject> => {
               return invalid;
             }
 
+            // eslint-disable-next-line node/no-sync -- prompt validation is synchronous
             return pathExistsSync(value)
               ? `'${value}' is an existing directory`
               : undefined;
@@ -373,6 +375,7 @@ export const getLocalTemplatePath = async () =>
       message: 'Path to local template',
       directory: true,
       validate: (value: string | undefined) =>
+        // eslint-disable-next-line node/no-sync -- prompt validation is synchronous
         value && pathExistsSync(value) ? undefined : 'Path does not exist',
     }),
   );

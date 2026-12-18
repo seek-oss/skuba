@@ -3,13 +3,13 @@ import * as GitHub from '@skuba-lib/api/github';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { log } from '../../../../utils/logging.js';
-import type { ESLintOutput } from '../../../adapter/eslint.js';
 import type { OxfmtResult } from '../../../adapter/oxfmt.js';
+import type { OxlintOutput } from '../../../adapter/oxlint.js';
 import type { StreamInterceptor } from '../../../lint/external.js';
 import type { InternalLintResult } from '../../internal.js';
 
-import { createEslintAnnotations } from './eslint.js';
 import { createOxfmtAnnotations } from './oxfmt.js';
+import { createOxlintAnnotations } from './oxlint.js';
 import { createTscAnnotations } from './tsc.js';
 
 import { createGitHubAnnotations } from './index.js';
@@ -21,28 +21,18 @@ vi.mock('@skuba-lib/api/github', async () => ({
   createCheckRun: vi.fn(),
 }));
 
-vi.mock('./eslint');
 vi.mock('./oxfmt');
+vi.mock('./oxlint');
 vi.mock('./tsc');
 
-const eslintOutput: ESLintOutput = {
+const oxlintOutput: OxlintOutput = {
   errors: [
     {
-      filePath: '/skuba/src/index.ts',
-      messages: [
-        {
-          ruleId: '@typescript-eslint/no-unused-vars',
-          severity: 2,
-          message:
-            "'unused' is defined but never used. Allowed unused args must match /^_/u.",
-          line: 4,
-          column: 3,
-          nodeType: 'Identifier',
-          messageId: 'unusedVar',
-          endLine: 4,
-          endColumn: 15,
-        },
-      ],
+      message: "Variable 'unused' is declared but never used.",
+      code: 'typescript(no-unused-vars)',
+      severity: 'error',
+      filename: 'src/index.ts',
+      labels: [{ span: { offset: 40, length: 6, line: 4, column: 3 } }],
     },
   ],
   fixable: false,
@@ -90,7 +80,7 @@ const mockInternalAnnotations: GitHub.Annotation[] = [
   },
 ];
 
-const mockEslintAnnotations: GitHub.Annotation[] = [
+const mockOxlintAnnotations: GitHub.Annotation[] = [
   {
     annotation_level: 'failure',
     end_column: 15,
@@ -100,7 +90,7 @@ const mockEslintAnnotations: GitHub.Annotation[] = [
     path: '/skuba/src/index.ts',
     start_column: 3,
     start_line: 4,
-    title: '@typescript-eslint/no-unused-vars',
+    title: 'Oxlint (typescript/no-unused-vars)',
   },
 ];
 
@@ -135,7 +125,7 @@ beforeEach(() => {
   vi.stubEnv('GITHUB_WORKFLOW', 'Test');
 
   vi.mocked(Git.findRoot).mockResolvedValue(process.cwd());
-  vi.mocked(createEslintAnnotations).mockReturnValue(mockEslintAnnotations);
+  vi.mocked(createOxlintAnnotations).mockReturnValue(mockOxlintAnnotations);
   vi.mocked(createOxfmtAnnotations).mockReturnValue(mockOxfmtAnnotations);
   vi.mocked(createTscAnnotations).mockReturnValue(mockTscAnnotations);
 });
@@ -151,7 +141,7 @@ it('should return immediately if the required environment variables are not set'
 
   await createGitHubAnnotations(
     internalOutput,
-    eslintOutput,
+    oxlintOutput,
     oxfmtOutput,
     tscOk,
     tscOutputStream,
@@ -165,7 +155,7 @@ it('should return immediately if there is no Git repository', async () => {
 
   await createGitHubAnnotations(
     internalOutput,
-    eslintOutput,
+    oxlintOutput,
     oxfmtOutput,
     tscOk,
     tscOutputStream,
@@ -177,22 +167,22 @@ it('should return immediately if there is no Git repository', async () => {
   );
 });
 
-it('should call createEslintAnnotations with the ESLint output', async () => {
+it('should call createOxlintAnnotations with the Oxlint output', async () => {
   await createGitHubAnnotations(
     internalOutput,
-    eslintOutput,
+    oxlintOutput,
     oxfmtOutput,
     tscOk,
     tscOutputStream,
   );
 
-  expect(createEslintAnnotations).toHaveBeenCalledWith(eslintOutput);
+  expect(createOxlintAnnotations).toHaveBeenCalledWith(oxlintOutput);
 });
 
 it('should call createOxfmtAnnotations with the oxfmt output', async () => {
   await createGitHubAnnotations(
     internalOutput,
-    eslintOutput,
+    oxlintOutput,
     oxfmtOutput,
     tscOk,
     tscOutputStream,
@@ -204,7 +194,7 @@ it('should call createOxfmtAnnotations with the oxfmt output', async () => {
 it('should call createTscAnnotations with tscOk and tscOutputStream', async () => {
   await createGitHubAnnotations(
     internalOutput,
-    eslintOutput,
+    oxlintOutput,
     oxfmtOutput,
     tscOk,
     tscOutputStream,
@@ -216,14 +206,14 @@ it('should call createTscAnnotations with tscOk and tscOutputStream', async () =
 it('should combine all the annotations into an array for the check run', async () => {
   const expectedAnnotations: GitHub.Annotation[] = [
     ...mockInternalAnnotations,
-    ...mockEslintAnnotations,
+    ...mockOxlintAnnotations,
     ...mockOxfmtAnnotations,
     ...mockTscAnnotations,
   ];
 
   await createGitHubAnnotations(
     internalOutput,
-    eslintOutput,
+    oxlintOutput,
     oxfmtOutput,
     tscOk,
     tscOutputStream,
@@ -241,7 +231,7 @@ it('should combine all the annotations into an array for the check run', async (
 it('should set the conclusion to failure if any output is not ok', async () => {
   await createGitHubAnnotations(
     { ...internalOutput, ok: true },
-    { ...eslintOutput, ok: false },
+    { ...oxlintOutput, ok: false },
     { ok: true },
     true,
     tscOutputStream,
@@ -259,7 +249,7 @@ it('should set the conclusion to failure if any output is not ok', async () => {
 it('should set the conclusion to success if all outputs are ok', async () => {
   await createGitHubAnnotations(
     { ...internalOutput, ok: true },
-    { ...eslintOutput, ok: true },
+    { ...oxlintOutput, ok: true },
     { ok: true },
     true,
     tscOutputStream,
@@ -279,7 +269,7 @@ it('should report that skuba lint failed if the output is not ok', async () => {
 
   await createGitHubAnnotations(
     internalOutput,
-    { ...eslintOutput, ok: false },
+    { ...oxlintOutput, ok: false },
     { ...oxfmtOutput, ok: false },
     false,
     tscOutputStream,
@@ -299,7 +289,7 @@ it('should set the summary to `Lint passed` if all outputs are ok', async () => 
 
   await createGitHubAnnotations(
     { ...internalOutput, ok: true },
-    { ...eslintOutput, ok: true },
+    { ...oxlintOutput, ok: true },
     { ok: true },
     true,
     tscOutputStream,

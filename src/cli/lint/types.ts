@@ -26,19 +26,9 @@ export interface Input {
   tscOutputStream?: Writable;
 
   /**
-   * Whether to allow usage of Node.js worker threads.
-   *
-   * This may be set to `false` when there is a worker thread incompatibility,
-   * such as calling in from a TypeScript context in our Jest tests.
-   *
-   * Defaults to `true`.
+   * An override to point to a specific Oxlint config file.
    */
-  workerThreads?: boolean;
-
-  /**
-   * An override to point to a specific ESLint config file.
-   */
-  eslintConfigFile?: string;
+  oxlintConfigFile?: string;
 
   /**
    * Additional CLI flags that are used for skuba's internal lints.

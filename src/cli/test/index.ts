@@ -25,7 +25,7 @@ export const test = async () => {
       if (result.upgraded) {
         // Lint publishes the upgrade. `pendingChanges` covers the case where
         // that lint is clean and autofix would otherwise skip the push.
-        await lint(hasDebugFlag(argv) ? ['--debug'] : [], undefined, true, {
+        await lint(hasDebugFlag(argv) ? ['--debug'] : [], undefined, {
           pendingChanges: true,
         });
 
