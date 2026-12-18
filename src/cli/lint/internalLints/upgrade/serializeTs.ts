@@ -5,6 +5,21 @@ export const isPlainObject = (
 
 const isIdentifier = (key: string): boolean => /^[A-Za-z_$][\w$]*$/.test(key);
 
+const STRING_ESCAPES: Record<string, string> = {
+  '\\': '\\\\',
+  "'": "\\'",
+  '\n': '\\n',
+  '\r': '\\r',
+  '\u2028': '\\u2028',
+  '\u2029': '\\u2029',
+};
+
+const escapeString = (value: string): string =>
+  value.replace(
+    /[\\'\n\r\u2028\u2029]/g,
+    (char) => STRING_ESCAPES[char] ?? char,
+  );
+
 /**
  * Serialises a JSON-compatible value as a TypeScript expression, for writing
  * config files such as `oxfmt.config.ts` and `oxlint.config.ts`.
@@ -25,7 +40,7 @@ export const serializeTsValue = (
   }
 
   if (typeof value === 'string') {
-    return `'${value.replaceAll('\\', '\\\\').replaceAll("'", "\\'")}'`;
+    return `'${escapeString(value)}'`;
   }
 
   if (Array.isArray(value)) {

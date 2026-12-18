@@ -20,6 +20,7 @@ import {
 import {
   type MigratedConfig,
   createOxlintMigrateRunner,
+  resolveBaselineSpecifier,
 } from './oxlintMigrateDlx.js';
 
 vi.mock('fs-extra', () => ({
@@ -160,11 +161,12 @@ const CUSTOM_ESLINT_CONFIG: EslintConfig = [
 ];
 
 const EXPECTED_CUSTOM_OXLINT_CONFIG_TS = `import { defineConfig } from 'oxlint';
-import skuba from 'oxlint-config-skuba';
+import skuba, { ignorePatterns } from 'oxlint-config-skuba';
 
 export default defineConfig({
   extends: [skuba],
   ignorePatterns: [
+    ...ignorePatterns,
     'generated/',
   ],
   overrides: [
@@ -287,6 +289,79 @@ describe('diffOxlintConfig', () => {
     ]);
   });
 
+  it('keeps rules turned off in a file set the baseline does not have', async () => {
+    const [migrated, baseline] = await Promise.all([
+      migrateConfig([
+        ...BASELINE_ESLINT_CONFIG,
+        { files: ['scripts/**'], rules: { 'no-console': 'off' } },
+      ]),
+      migrateConfig(BASELINE_ESLINT_CONFIG),
+    ]);
+
+    const diff = diffOxlintConfig(migrated.config, baseline.config);
+
+    expect(diff.overrides).toStrictEqual([
+      { files: ['scripts/**'], rules: { 'no-console': 'off' } },
+    ]);
+    expect(buildOxlintConfigTs(diff))
+      .toBe(`import { defineConfig } from 'oxlint';
+import skuba, { ignorePatterns } from 'oxlint-config-skuba';
+
+export default defineConfig({
+  extends: [skuba],
+  ignorePatterns,
+  overrides: [
+    {
+      files: [
+        'scripts/**',
+      ],
+      rules: {
+        'no-console': 'off',
+      },
+    },
+  ],
+});
+`);
+  });
+
+  it('keeps the precedence of overrides that target the same files', async () => {
+    const [migrated, baseline] = await Promise.all([
+      migrateConfig([
+        ...BASELINE_ESLINT_CONFIG,
+        { files: ['src/**'], rules: { 'no-console': 'off' } },
+        { files: ['**/*.ts'], rules: { 'no-console': 'warn' } },
+      ]),
+      migrateConfig(BASELINE_ESLINT_CONFIG),
+    ]);
+
+    expect(
+      diffOxlintConfig(migrated.config, baseline.config).overrides,
+    ).toStrictEqual([
+      { files: ['src/**'], rules: { 'no-console': 'off' } },
+      { files: ['**/*.ts'], rules: { 'no-console': 'warn' } },
+    ]);
+  });
+
+  it('keeps globals from separate overrides that target the same files', async () => {
+    const [migrated, baseline] = await Promise.all([
+      migrateConfig([
+        ...BASELINE_ESLINT_CONFIG,
+        { files: ['**/*.ts'], languageOptions: { globals: { a: 'readonly' } } },
+        { files: ['src/**'], rules: { 'no-console': 'off' } },
+        { files: ['**/*.ts'], languageOptions: { globals: { b: 'readonly' } } },
+      ]),
+      migrateConfig(BASELINE_ESLINT_CONFIG),
+    ]);
+
+    expect(
+      diffOxlintConfig(migrated.config, baseline.config).overrides,
+    ).toStrictEqual([
+      { files: ['**/*.ts'], globals: { a: 'readonly' } },
+      { files: ['src/**'], rules: { 'no-console': 'off' } },
+      { files: ['**/*.ts'], globals: { b: 'readonly' } },
+    ]);
+  });
+
   it('carries settings to the root of the config', async () => {
     const [migrated, baseline] = await Promise.all([
       migrateConfig([
@@ -325,6 +400,7 @@ describe('migrateEslintToOxlint', () => {
     await vol.promises.mkdir(process.cwd(), { recursive: true });
     findRoot.mockResolvedValue(process.cwd());
     vi.mocked(createOxlintMigrateRunner).mockResolvedValue(runner);
+    vi.mocked(resolveBaselineSpecifier).mockReturnValue('eslint-config-skuba');
   });
 
   it('skips when there is no ESLint config', async () => {
@@ -351,6 +427,52 @@ describe('migrateEslintToOxlint', () => {
       result: 'skip',
       reason: 'no ESLint config files found',
     } satisfies PatchReturnType);
+  });
+
+  it('skips a config that does not use eslint-config-skuba', async () => {
+    const files = {
+      'eslint.config.js': "export { default } from 'eslint-config-seek';\n",
+      'package.json': toJson({
+        devDependencies: { 'eslint-config-skuba': '1' },
+      }),
+    };
+    vol.fromJSON(files, process.cwd());
+
+    await expect(migrateEslintToOxlint(baseArgs)).resolves.toStrictEqual({
+      result: 'skip',
+      reason: 'no ESLint config files found',
+    } satisfies PatchReturnType);
+
+    expect(volToJson()).toStrictEqual(files);
+  });
+
+  it('compares each config with the eslint-config-skuba copy it loads', async () => {
+    vi.mocked(resolveBaselineSpecifier).mockImplementation((configPath) =>
+      configPath.includes('packages/a')
+        ? 'file:///a/eslint-config-skuba/index.cjs'
+        : 'eslint-config-skuba',
+    );
+
+    vol.fromJSON(
+      {
+        'packages/a/eslint.config.js': CUSTOM_ESLINT_CONFIG_JS,
+        'packages/b/eslint.config.js': CUSTOM_ESLINT_CONFIG_JS,
+        'packages/c/eslint.config.js': CUSTOM_ESLINT_CONFIG_JS,
+      },
+      process.cwd(),
+    );
+
+    await migrateEslintToOxlint(baseArgs);
+
+    const baselines = runner.migrate.mock.calls
+      .map(([specifier]) => specifier)
+      .filter((specifier) => !specifier.endsWith('eslint.config.js'));
+
+    // Each copy is migrated once, and packages b and c share one.
+    expect(baselines.toSorted()).toStrictEqual([
+      'eslint-config-skuba',
+      'file:///a/eslint-config-skuba/index.cjs',
+    ]);
   });
 
   it('does not modify files in lint mode', async () => {
@@ -465,6 +587,32 @@ describe('migrateEslintToOxlint', () => {
 
     expect(createOxlintMigrateRunner).toHaveBeenCalledTimes(1);
     expect(runner.migrate).toHaveBeenCalledTimes(2);
+  });
+
+  it('writes nothing when a config in a monorepo fails to migrate', async () => {
+    runner.migrate.mockImplementation((specifier: string) =>
+      specifier.includes('packages/b')
+        ? Promise.reject(new Error('cannot load config'))
+        : migrateConfig(
+            specifier === 'eslint-config-skuba'
+              ? BASELINE_ESLINT_CONFIG
+              : CUSTOM_ESLINT_CONFIG,
+          ),
+    );
+
+    const files = {
+      'packages/a/eslint.config.mjs': CUSTOM_ESLINT_CONFIG_JS,
+      'packages/b/eslint.config.ts': CUSTOM_ESLINT_CONFIG_JS,
+    };
+    vol.fromJSON(files, process.cwd());
+
+    await expect(migrateEslintToOxlint(baseArgs)).rejects.toThrow(
+      'cannot load config',
+    );
+
+    expect(volToJson()).toStrictEqual(files);
+    expect(runner.cleanup).toHaveBeenCalledTimes(1);
+    expect(exec).not.toHaveBeenCalled();
   });
 
   it('still applies when the install fails', async () => {

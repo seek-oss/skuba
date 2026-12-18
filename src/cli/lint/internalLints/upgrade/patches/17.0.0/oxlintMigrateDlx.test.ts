@@ -1,3 +1,4 @@
+import { createRequire } from 'module';
 import os from 'os';
 import path from 'path';
 import { pathToFileURL } from 'url';
@@ -17,6 +18,7 @@ import {
   createWrapperSource,
   parseSkippedRules,
   pnpmDlxConfigFlags,
+  resolveBaselineSpecifier,
 } from './oxlintMigrateDlx.js';
 
 vi.mock('../../../../../../utils/exec.js');
@@ -133,7 +135,7 @@ describe('createWrapperSource', () => {
 
     expect(config).toStrictEqual([
       { ignores: ['lib/'] },
-      { rules: { 'n/no-sync': 'error', 'no-console': 'warn' } },
+      { rules: { 'node/no-sync': 'error', 'no-console': 'warn' } },
     ]);
   });
 });
@@ -168,6 +170,145 @@ describe('RESOLVE_HOOK_SOURCE', () => {
     ).stdout;
 
     expect(stdout.trim()).toBe('from dlx');
+  });
+
+  const runWithHook = async (configSource: string, configName: string) => {
+    const hookPath = path.join(tempDir, 'hook.mjs');
+    const entryPath = path.join(tempDir, 'dlx/entry.mjs');
+    const configPath = path.join(tempDir, 'consumer', configName);
+
+    await write(hookPath, RESOLVE_HOOK_SOURCE);
+    await write(
+      path.join(tempDir, 'dlx/node_modules/eslint-config-skuba/package.json'),
+      JSON.stringify({ name: 'eslint-config-skuba', main: 'index.js' }),
+    );
+    await write(
+      path.join(tempDir, 'dlx/node_modules/eslint-config-skuba/index.js'),
+      "module.exports = [{ rules: { 'no-console': 'error' } }];\n",
+    );
+    await write(configPath, configSource);
+    await write(
+      entryPath,
+      `const { default: value } = await import(process.argv[2]);\nconsole.log(JSON.stringify(value));\n`,
+    );
+
+    const { stdout } = await execa(
+      process.execPath,
+      [
+        `--import=${pathToFileURL(hookPath).href}`,
+        entryPath,
+        pathToFileURL(configPath).href,
+      ],
+      // pnpm sets NODE_PATH, which would find this repo's eslint-config-skuba.
+      { env: { NODE_PATH: '' } },
+    );
+
+    return JSON.parse(stdout) as unknown;
+  };
+
+  it('falls back for a CommonJS require', async () => {
+    await expect(
+      runWithHook(
+        "module.exports = [...require('eslint-config-skuba')];\n",
+        'eslint.config.cjs',
+      ),
+    ).resolves.toStrictEqual([{ rules: { 'no-console': 'error' } }]);
+  });
+
+  it.each(['skuba/config/eslint', 'skuba/config/eslint.js'])(
+    'redirects the removed %s export to eslint-config-skuba',
+    async (specifier) => {
+      await expect(
+        runWithHook(
+          `export { default } from '${specifier}';\n`,
+          'eslint.config.mjs',
+        ),
+      ).resolves.toStrictEqual([{ rules: { 'no-console': 'error' } }]);
+    },
+  );
+
+  it('loads a TypeScript config with jiti like ESLint does', async () => {
+    const hookPath = path.join(tempDir, 'hook.mjs');
+    const entryPath = path.join(tempDir, 'dlx/entry.mjs');
+    const wrapperPath = path.join(tempDir, 'wrapper/wrapper.mjs');
+    const configPath = path.join(tempDir, 'consumer/eslint.config.ts');
+
+    await write(hookPath, RESOLVE_HOOK_SOURCE);
+    await fs.promises.mkdir(path.join(tempDir, 'dlx/node_modules'), {
+      recursive: true,
+    });
+    await fs.promises.symlink(
+      path.dirname(createRequire(import.meta.url).resolve('jiti/package.json')),
+      path.join(tempDir, 'dlx/node_modules/jiti'),
+    );
+    await write(
+      path.join(tempDir, 'dlx/node_modules/fake-config/package.json'),
+      JSON.stringify({ name: 'fake-config', type: 'module', main: 'index.js' }),
+    );
+    await write(
+      path.join(tempDir, 'dlx/node_modules/fake-config/index.js'),
+      "export default [{ rules: { 'no-console': 'error' } }];\n",
+    );
+    await write(
+      configPath,
+      `import base from 'fake-config';
+import { level } from './level';
+
+enum Severity {
+  Off = 'off',
+}
+
+export default [
+  ...base,
+  { rules: { 'no-sync': level, 'no-console': Severity.Off } },
+];
+`,
+    );
+    await write(
+      path.join(tempDir, 'consumer/level.ts'),
+      "export const level: string = 'error';\n",
+    );
+    await write(
+      wrapperPath,
+      createWrapperSource(pathToFileURL(configPath).href),
+    );
+    await write(
+      entryPath,
+      `const { default: value } = await import(process.argv[2]);\nconsole.log(JSON.stringify(value));\n`,
+    );
+
+    const stdout = (
+      await execa(process.execPath, [
+        `--import=${pathToFileURL(hookPath).href}`,
+        entryPath,
+        pathToFileURL(wrapperPath).href,
+      ])
+    ).stdout;
+
+    expect(JSON.parse(stdout)).toStrictEqual([
+      { rules: { 'no-console': 'error' } },
+      { rules: { 'node/no-sync': 'error', 'no-console': 'off' } },
+    ]);
+  });
+});
+
+describe('resolveBaselineSpecifier', () => {
+  it('resolves the copy of eslint-config-skuba next to the config', async () => {
+    const entry = path.join(
+      tempDir,
+      'node_modules/eslint-config-skuba/index.cjs',
+    );
+    await write(
+      path.join(tempDir, 'node_modules/eslint-config-skuba/package.json'),
+      JSON.stringify({ name: 'eslint-config-skuba', main: 'index.cjs' }),
+    );
+    await write(entry, 'module.exports = [];\n');
+
+    expect(
+      resolveBaselineSpecifier(
+        path.join(tempDir, 'packages/a/eslint.config.js'),
+      ),
+    ).toBe(pathToFileURL(await fs.promises.realpath(entry)).href);
   });
 });
 
@@ -210,7 +351,7 @@ describe('createOxlintMigrateRunner', () => {
     const wrapperPath = args[args.indexOf('migrate') + 1]!;
 
     await expect(fs.promises.readFile(wrapperPath, 'utf8')).resolves.toContain(
-      `import config from "eslint-config-skuba";`,
+      `const specifier = "eslint-config-skuba";`,
     );
 
     await runner.cleanup();

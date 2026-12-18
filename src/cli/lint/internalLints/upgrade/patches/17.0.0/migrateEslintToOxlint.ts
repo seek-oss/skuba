@@ -17,6 +17,7 @@ import {
   type MigratedConfig,
   type OxlintMigrateRunner,
   createOxlintMigrateRunner,
+  resolveBaselineSpecifier,
 } from './oxlintMigrateDlx.js';
 
 const GLOB_IGNORE = ['**/.git', '**/node_modules'];
@@ -36,10 +37,11 @@ const ESLINT_VSCODE_EXTENSION = 'dbaeumer.vscode-eslint';
 const OXC_VSCODE_EXTENSION = 'oxc.oxc-vscode';
 
 export const DEFAULT_OXLINT_CONFIG_TS = `import { defineConfig } from 'oxlint';
-import skuba from 'oxlint-config-skuba';
+import skuba, { ignorePatterns } from 'oxlint-config-skuba';
 
 export default defineConfig({
   extends: [skuba],
+  ignorePatterns,
 });
 `;
 
@@ -52,6 +54,16 @@ const DEFAULT_ESLINT_CONFIG_PATTERNS = [
   /^module\.exports\s*=\s*require\(\s*(['"])(eslint-config-skuba|skuba\/config\/eslint(\.js)?)\1\s*\);?$/,
   /^import\s+(\w+)\s+from\s*(['"])eslint-config-skuba\2;?\s*export\s+default\s+(\1|\[\s*\.\.\.\1\s*,?\s*\]);?$/,
 ];
+
+/**
+ * Only configs built on skuba's ESLint config are migrated, so a package that
+ * uses another ESLint config, such as `eslint-config-seek`, is left alone.
+ */
+const SKUBA_ESLINT_CONFIG_PATTERN =
+  /(['"])(eslint-config-skuba|skuba\/config\/eslint(\.js)?)\1/;
+
+export const usesSkubaEslintConfig = (contents: string): boolean =>
+  SKUBA_ESLINT_CONFIG_PATTERN.test(contents);
 
 const stripComments = (contents: string) =>
   contents.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
@@ -123,8 +135,20 @@ const normaliseRuleValue = (value: unknown): unknown => {
 /**
  * `@oxlint/migrate` omits a rule when a later config turns it off, so a rule
  * that is in the baseline but missing from the consumer config was turned off.
+ *
+ * Without a baseline, as for a file set that only the consumer configures,
+ * every rule is kept: an `'off'` there may override another file set.
  */
-const diffRules = (rules: Rules = {}, baseline: Rules = {}): Rules => {
+const diffRules = (rules: Rules, baseline: Rules | undefined): Rules => {
+  if (!baseline) {
+    return Object.fromEntries(
+      Object.entries(rules).map(([name, value]) => [
+        name,
+        normaliseRuleValue(value),
+      ]),
+    );
+  }
+
   const consumerRules: Rules = {
     ...Object.fromEntries(Object.keys(baseline).map((name) => [name, 'off'])),
     ...rules,
@@ -185,37 +209,46 @@ const nonEmpty = <T extends Record<string, unknown>>(record: T): Partial<T> =>
     Object.entries(record).filter(([, value]) => !isEmpty(value)),
   ) as Partial<T>;
 
-/**
- * Merges overrides that target the same set of files, in order, so a
- * consumer's config can be compared against the baseline per file set.
- */
-const mergeOverridesByFiles = (overrides: unknown) => {
-  const merged = new Map<string, Override>();
+const isOverride = (value: unknown): value is Override =>
+  isPlainObject(value) && Array.isArray(value.files);
 
-  for (const override of asArray(overrides)) {
-    if (!isPlainObject(override) || !Array.isArray(override.files)) {
+const overridesOf = (config: OxlintConfig): Override[] =>
+  asArray(config.overrides).filter(isOverride);
+
+const filesKey = (override: Override) => JSON.stringify(override.files);
+
+/**
+ * Pairs each baseline override with the next consumer override that targets
+ * the same files, in order.
+ *
+ * `@oxlint/migrate` keeps the order of ESLint config objects and already merges
+ * adjacent ones that target the same files, so a consumer config that spreads
+ * `eslint-config-skuba` contains the baseline overrides in sequence. Overrides
+ * are never merged across others, which would change their precedence.
+ */
+const matchOverrides = (consumer: Override[], baseline: Override[]) => {
+  const matches = new Map<number, Override>();
+  const unmatched: Override[] = [];
+
+  let next = 0;
+
+  for (const base of baseline) {
+    const key = filesKey(base);
+    const offset = consumer
+      .slice(next)
+      .findIndex((override) => filesKey(override) === key);
+
+    if (offset === -1) {
+      unmatched.push(base);
       continue;
     }
 
-    const key = JSON.stringify(override.files);
-    const existing = merged.get(key) ?? { files: override.files as string[] };
-
-    merged.set(key, {
-      ...existing,
-      ...override,
-      rules: {
-        ...(isPlainObject(existing.rules) ? existing.rules : {}),
-        ...(isPlainObject(override.rules) ? override.rules : {}),
-      },
-      jsPlugins: [
-        ...asArray(existing.jsPlugins),
-        ...asArray(override.jsPlugins),
-      ],
-      plugins: [...asArray(existing.plugins), ...asArray(override.plugins)],
-    });
+    const index = next + offset;
+    matches.set(index, base);
+    next = index + 1;
   }
 
-  return merged;
+  return { matches, unmatched };
 };
 
 export type OxlintConfigDiff = {
@@ -240,7 +273,7 @@ const diffScope = (
     globals: diffRecord(scope.globals, base?.globals),
     rules: diffRules(
       isPlainObject(scope.rules) ? scope.rules : {},
-      isPlainObject(base?.rules) ? base.rules : {},
+      base && (isPlainObject(base.rules) ? base.rules : {}),
     ),
   });
 
@@ -262,24 +295,20 @@ export const diffOxlintConfig = (
   // it extends, so apply top-level changes through an override instead.
   const topLevel = diffScope(['**/*'], m, b);
 
-  const baselineOverrides = mergeOverridesByFiles(b.overrides);
-  const consumerOverrides = mergeOverridesByFiles(m.overrides);
+  const consumerOverrides = overridesOf(m);
+  const { matches, unmatched } = matchOverrides(
+    consumerOverrides,
+    overridesOf(b),
+  );
 
-  // Include baseline-only file sets, whose rules the consumer turned off.
-  for (const [key, { files }] of baselineOverrides) {
-    if (!consumerOverrides.has(key)) {
-      consumerOverrides.set(key, { files });
-    }
-  }
-
-  const overrides = [...consumerOverrides].flatMap(([key, override]) => {
-    const diff = diffScope(
-      override.files,
-      override,
-      baselineOverrides.get(key),
-    );
-    return diff ? [diff] : [];
-  });
+  const overrides = [
+    // A baseline override missing from the consumer config had all of its
+    // rules turned off.
+    ...unmatched.map((base) => diffScope(base.files, {}, base)),
+    ...consumerOverrides.map((override, index) =>
+      diffScope(override.files, override, matches.get(index)),
+    ),
+  ].filter((diff) => diff !== undefined);
 
   return {
     ignorePatterns: diffArray(m.ignorePatterns, b.ignorePatterns),
@@ -288,23 +317,36 @@ export const diffOxlintConfig = (
   };
 };
 
+/**
+ * Oxlint does not inherit `ignorePatterns` through `extends`, so each config
+ * spreads the patterns exported by `oxlint-config-skuba`.
+ */
+const serializeIgnorePatterns = (patterns: unknown[]): string =>
+  patterns.length
+    ? `  ignorePatterns: [\n    ...ignorePatterns,\n${patterns
+        .map((pattern) => `    ${serializeTsValue(pattern, 2)},`)
+        .join('\n')}\n  ],`
+    : '  ignorePatterns,';
+
 export const buildOxlintConfigTs = (diff: OxlintConfigDiff): string => {
   const properties = nonEmpty({
-    ignorePatterns: diff.ignorePatterns,
     settings: diff.settings,
     overrides: diff.overrides,
   });
 
-  if (Object.keys(properties).length === 0) {
+  if (!diff.ignorePatterns.length && Object.keys(properties).length === 0) {
     return DEFAULT_OXLINT_CONFIG_TS;
   }
 
-  const serialised = Object.entries(properties)
-    .map(([key, value]) => `  ${key}: ${serializeTsValue(value, 1)},`)
-    .join('\n');
+  const serialised = [
+    serializeIgnorePatterns(diff.ignorePatterns),
+    ...Object.entries(properties).map(
+      ([key, value]) => `  ${key}: ${serializeTsValue(value, 1)},`,
+    ),
+  ].join('\n');
 
   return `import { defineConfig } from 'oxlint';
-import skuba from 'oxlint-config-skuba';
+import skuba, { ignorePatterns } from 'oxlint-config-skuba';
 
 export default defineConfig({
   extends: [skuba],
@@ -357,7 +399,18 @@ const findEslintConfigs = async (root: string) => {
         return null;
       }
 
-      return { relativePath, filePath: path.join(root, relativePath), dir };
+      const filePath = path.join(root, relativePath);
+
+      if (
+        !usesSkubaEslintConfig(await fs.promises.readFile(filePath, 'utf8'))
+      ) {
+        log.warn(
+          `Skipping ${relativePath} as it does not use eslint-config-skuba.`,
+        );
+        return null;
+      }
+
+      return { relativePath, filePath, dir };
     }),
   );
 
@@ -374,11 +427,11 @@ type Migrator = {
 
 /**
  * Creates the dlx runner only when a custom config needs to be loaded, and
- * migrates the baseline at most once.
+ * migrates each copy of `eslint-config-skuba` at most once.
  */
 const createMigrator = (root: string): Migrator => {
   let runner: Promise<OxlintMigrateRunner> | undefined;
-  let baseline: Promise<MigratedConfig> | undefined;
+  const baselines = new Map<string, Promise<MigratedConfig>>();
 
   const getRunner = () => (runner ??= createOxlintMigrateRunner(root));
 
@@ -393,8 +446,13 @@ const createMigrator = (root: string): Migrator => {
 
   return {
     migrate: async (filePath) => {
+      // Compare against the copy of eslint-config-skuba that the config itself
+      // loads, so rules from a different version are not read as turned off.
+      const specifier = resolveBaselineSpecifier(filePath);
+
       // Run serially: both share one dlx install.
-      baseline ??= migrateSpecifier('eslint-config-skuba');
+      const baseline = baselines.get(specifier) ?? migrateSpecifier(specifier);
+      baselines.set(specifier, baseline);
       const baselineResult = await baseline;
       const migrated = await migrateSpecifier(pathToFileURL(filePath).href);
 
@@ -408,14 +466,14 @@ const createMigrator = (root: string): Migrator => {
   };
 };
 
+/**
+ * Returns the `oxlint.config.ts` contents for an ESLint config, without
+ * writing anything.
+ */
 const migrateEslintConfig = async (
-  {
-    relativePath,
-    filePath,
-    dir,
-  }: { relativePath: string; filePath: string; dir: string },
+  { relativePath, filePath }: { relativePath: string; filePath: string },
   migrator: Migrator,
-) => {
+): Promise<string> => {
   const contents = await fs.promises.readFile(filePath, 'utf8');
 
   let oxlintConfig = DEFAULT_OXLINT_CONFIG_TS;
@@ -441,12 +499,7 @@ const migrateEslintConfig = async (
     }
   }
 
-  await fs.promises.writeFile(
-    path.join(dir, 'oxlint.config.ts'),
-    oxlintConfig,
-    'utf8',
-  );
-  await tryUnlink(filePath);
+  return oxlintConfig;
 };
 
 type PackageJson = Record<string, unknown> & {
@@ -564,13 +617,30 @@ export const migrateEslintToOxlint: PatchFunction = async ({
 
   const migrator = createMigrator(root);
 
+  const migrations: Array<{ dir: string; filePath: string; contents: string }> =
+    [];
+
   try {
     // Migrate serially to keep any warnings grouped per config file.
     for (const eslintConfig of eslintConfigs) {
-      await migrateEslintConfig(eslintConfig, migrator);
+      migrations.push({
+        ...eslintConfig,
+        contents: await migrateEslintConfig(eslintConfig, migrator),
+      });
     }
   } finally {
     await migrator.cleanup();
+  }
+
+  // Write only once every config has migrated, so a failure part way through a
+  // monorepo leaves every package on ESLint rather than some on each.
+  for (const { dir: configDir, filePath, contents } of migrations) {
+    await fs.promises.writeFile(
+      path.join(configDir, 'oxlint.config.ts'),
+      contents,
+      'utf8',
+    );
+    await tryUnlink(filePath);
   }
 
   await removeEslintDependencies(root);

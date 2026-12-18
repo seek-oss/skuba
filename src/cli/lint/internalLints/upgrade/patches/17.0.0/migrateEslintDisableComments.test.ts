@@ -61,6 +61,11 @@ describe('rewriteEslintDisableComment', () => {
       '// eslint-disable-next-line no-process-exit',
       '// eslint-disable-next-line unicorn/no-process-exit',
     ],
+    [
+      // Matches the name that oxc-config-seek enables the rule under.
+      '// eslint-disable-next-line no-sync',
+      '// eslint-disable-next-line node/no-sync',
+    ],
   ])('rewrites %s', (input, expected) => {
     expect(rewriteEslintDisableComment(input)).toBe(expected);
   });
@@ -76,6 +81,20 @@ describe('rewriteEslintDisableComment', () => {
 });
 
 describe('rewriteFileEslintDisableComments', () => {
+  it('rewrites block comments that list rules on later lines', async () => {
+    const contents = `/* eslint-disable
+  no-console,
+  no-process-exit
+*/
+process.exit(1);
+`;
+
+    await expect(rewriteFileEslintDisableComments('src/foo.ts', contents))
+      .resolves.toBe(`/* eslint-disable no-console, unicorn/no-process-exit */
+process.exit(1);
+`);
+  });
+
   it('does not rewrite strings', async () => {
     const contents = `const message = '// eslint-disable-next-line no-restricted-syntax';
 
