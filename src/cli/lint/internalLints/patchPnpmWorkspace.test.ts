@@ -109,11 +109,26 @@ describe('patchPnpmWorkspace', () => {
         - vitest # Managed by skuba
       strictDepBuilds: true # Managed by skuba
       trustPolicy: no-downgrade # Managed by skuba
-      trustPolicyExclude:
-        - semver@6.3.1 # Managed by skuba
+      trustPolicyExclude: []
       "
     `);
   });
+
+  it.each(['[]', '- skuba@0.0.0 # Managed by skuba'])(
+    'should format an empty list inline after syncing trustPolicyExclude with %s',
+    async (item) => {
+      vol.fromJSON(
+        { 'pnpm-workspace.yaml': `trustPolicyExclude:\n  ${item}\n` },
+        process.cwd(),
+      );
+
+      await patchPnpmWorkspace('format');
+
+      expect(volToJson()['pnpm-workspace.yaml']).toContain(
+        'trustPolicyExclude: []\n',
+      );
+    },
+  );
 
   it('should be idempotent', async () => {
     vol.fromJSON(
@@ -157,8 +172,9 @@ allowBuilds:
 publicHoistPattern:
   - some-package # Comment after list item
 trustPolicyExclude:
+  # Comment above list item
   - some-package@1.0.0 # Comment after list item
-  # Comment on empty list item
+  # Comment above obsolete managed item
   # Managed by skuba
   - semver@6.3.1 # Managed by skuba
   # Managed by skuba
@@ -212,8 +228,7 @@ trustPolicyExclude:
         - vitest # Managed by skuba
         - some-package # Comment after list item
       trustPolicyExclude:
-        # Comment on empty list item
-        - semver@6.3.1 # Managed by skuba
+        # Comment above list item
         - some-package@1.0.0 # Comment after list item
       blockExoticSubdeps: true # Managed by skuba
       minimumReleaseAge: 4320 # Managed by skuba
@@ -320,7 +335,6 @@ trustPolicyExclude:
         unrs-resolver: true # Managed by skuba
         some-package: false
       trustPolicyExclude:
-        - semver@6.3.1 # Managed by skuba
         - some-package@1.0.0
       minimumReleaseAge: 4320 # Managed by skuba
       minimumReleaseAgeExclude:
@@ -411,8 +425,7 @@ packageManagerStrictVersion: false`,
         - typescript # Managed by skuba
         - vitest # Managed by skuba
       trustPolicy: no-downgrade # Managed by skuba
-      trustPolicyExclude:
-        - semver@6.3.1 # Managed by skuba
+      trustPolicyExclude: []
       "
     `);
   });
@@ -466,7 +479,6 @@ allowBuilds:
         - some-package
         - jest
       trustPolicyExclude:
-        - semver@6.3.1 # Managed by skuba
         - some-package@1.0.0
         - semver@5.7.2 || 6.3.1
       allowBuilds:
@@ -586,8 +598,7 @@ somelistSection:
         - vitest # Managed by skuba
       strictDepBuilds: true # Managed by skuba
       trustPolicy: no-downgrade # Managed by skuba
-      trustPolicyExclude:
-        - semver@6.3.1 # Managed by skuba
+      trustPolicyExclude: []
       "
     `);
   });
@@ -686,8 +697,7 @@ trustPolicy: off
         - tsconfig-seek # Managed by skuba
       pmOnFail: error # Managed by skuba
       strictDepBuilds: true # Managed by skuba
-      trustPolicyExclude:
-        - semver@6.3.1 # Managed by skuba
+      trustPolicyExclude: []
       "
     `);
 

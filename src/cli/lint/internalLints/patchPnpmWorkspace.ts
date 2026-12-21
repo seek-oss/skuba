@@ -200,7 +200,6 @@ const syncArrayValue = (
   const existing = root.items.find((pair) => keyOf(pair) === key);
 
   const seq = isSeq(existing?.value) ? existing.value : new YAMLSeq();
-  seq.flow = false;
   moveLeadingCommentToFirstItem(seq);
 
   if (!existing) {
@@ -232,6 +231,7 @@ const syncArrayValue = (
   });
 
   seq.items = [...managedItems, ...userItems];
+  seq.flow = seq.items.length === 0;
 };
 
 const syncObjectValue = (

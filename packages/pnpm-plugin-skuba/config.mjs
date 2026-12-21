@@ -56,7 +56,10 @@ export const publicHoistPattern = [
   'vitest',
 ];
 
-export const trustPolicyExclude = ['semver@6.3.1']; // dependency of eslint-plugin-react
+/**
+ * @type {string[]}
+ */
+export const trustPolicyExclude = [];
 
 /**
  * Wraps a config in the shape pnpm expects of a pnpmfile.

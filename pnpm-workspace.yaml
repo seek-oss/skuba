@@ -55,8 +55,7 @@ publicHoistPattern:
   - typescript # Managed by skuba
   - vitest # Managed by skuba
 
-trustPolicyExclude:
-  - semver@6.3.1 # Managed by skuba
+trustPolicyExclude: []
 
 strictDepBuilds: true # Managed by skuba
 trustPolicy: no-downgrade # Managed by skuba
