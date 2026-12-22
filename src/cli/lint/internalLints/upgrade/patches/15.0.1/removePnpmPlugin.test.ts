@@ -150,7 +150,6 @@ describe('removePnpmPlugin', () => {
         - vitest # Managed by skuba
       strictDepBuilds: true # Managed by skuba
       trustPolicy: no-downgrade # Managed by skuba
-      trustPolicyExclude: []
       ",
       }
     `);
@@ -228,7 +227,6 @@ configDependencies:
         - vitest # Managed by skuba
       strictDepBuilds: true # Managed by skuba
       trustPolicy: no-downgrade # Managed by skuba
-      trustPolicyExclude: []
       ",
       }
     `);

@@ -109,26 +109,9 @@ describe('patchPnpmWorkspace', () => {
         - vitest # Managed by skuba
       strictDepBuilds: true # Managed by skuba
       trustPolicy: no-downgrade # Managed by skuba
-      trustPolicyExclude: []
       "
     `);
   });
-
-  it.each(['[]', '- skuba@0.0.0 # Managed by skuba'])(
-    'should format an empty list inline after syncing trustPolicyExclude with %s',
-    async (item) => {
-      vol.fromJSON(
-        { 'pnpm-workspace.yaml': `trustPolicyExclude:\n  ${item}\n` },
-        process.cwd(),
-      );
-
-      await patchPnpmWorkspace('format');
-
-      expect(volToJson()['pnpm-workspace.yaml']).toContain(
-        'trustPolicyExclude: []\n',
-      );
-    },
-  );
 
   it('should be idempotent', async () => {
     vol.fromJSON(
@@ -425,7 +408,6 @@ packageManagerStrictVersion: false`,
         - typescript # Managed by skuba
         - vitest # Managed by skuba
       trustPolicy: no-downgrade # Managed by skuba
-      trustPolicyExclude: []
       "
     `);
   });
@@ -598,7 +580,6 @@ somelistSection:
         - vitest # Managed by skuba
       strictDepBuilds: true # Managed by skuba
       trustPolicy: no-downgrade # Managed by skuba
-      trustPolicyExclude: []
       "
     `);
   });
@@ -697,7 +678,6 @@ trustPolicy: off
         - tsconfig-seek # Managed by skuba
       pmOnFail: error # Managed by skuba
       strictDepBuilds: true # Managed by skuba
-      trustPolicyExclude: []
       "
     `);
 

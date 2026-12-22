@@ -57,11 +57,6 @@ export const publicHoistPattern = [
 ];
 
 /**
- * @type {string[]}
- */
-export const trustPolicyExclude = [];
-
-/**
  * Wraps a config in the shape pnpm expects of a pnpmfile.
  *
  * Existing consumer settings win: scalars are only filled in when unset, while
