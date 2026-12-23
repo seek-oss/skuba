@@ -107,6 +107,8 @@ Patch skipped: Unbundle tsdown.config files to avoid shipping translations and C
 
 Patch skipped: Replace skuba release with semantic-release - no skuba release usage found upgrade-skuba
 
+Patch skipped: Strip .js and .ts extensions from subpath imports and use .ts extensions for relative imports - no extensionless subpath imports found in package.json upgrade-skuba
+
 skuba update complete. upgrade-skuba
 
 Processed skuba lints in <random>s.
@@ -261,6 +263,8 @@ Patch skipped: Unbundle tsdown.config files to avoid shipping translations and C
 
 Patch skipped: Replace skuba release with semantic-release - no skuba release usage found upgrade-skuba
 
+Patch skipped: Strip .js and .ts extensions from subpath imports and use .ts extensions for relative imports - no extensionless subpath imports found in package.json upgrade-skuba
+
 skuba update complete. upgrade-skuba
 
 Processed skuba lints in <random>s.
@@ -389,6 +393,8 @@ Patch skipped: Unbundle tsdown.config files to avoid shipping translations and C
 
 Patch skipped: Replace skuba release with semantic-release - no skuba release usage found upgrade-skuba
 
+Patch skipped: Strip .js and .ts extensions from subpath imports and use .ts extensions for relative imports - no extensionless subpath imports found in package.json upgrade-skuba
+
 skuba update complete. upgrade-skuba
 
 Processed skuba lints in <random>s.
@@ -511,6 +517,8 @@ Patch applied: Migrate Node.js 26 upgrade-skuba
 Patch skipped: Unbundle tsdown.config files to avoid shipping translations and CSS in packages that use tsdown for non-translation purposes - no tsdown.config files found upgrade-skuba
 
 Patch skipped: Replace skuba release with semantic-release - no skuba release usage found upgrade-skuba
+
+Patch skipped: Strip .js and .ts extensions from subpath imports and use .ts extensions for relative imports - no extensionless subpath imports found in package.json upgrade-skuba
 
 skuba update complete. upgrade-skuba
 
