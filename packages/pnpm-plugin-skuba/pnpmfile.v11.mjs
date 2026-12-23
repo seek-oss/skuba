@@ -6,7 +6,6 @@ import {
   minimumReleaseAge,
   minimumReleaseAgeExclude,
   publicHoistPattern,
-  trustPolicyExclude,
 } from './config.mjs';
 
 /**
@@ -24,7 +23,6 @@ export const defaultConfig = {
   publicHoistPattern,
   strictDepBuilds: true,
   trustPolicy: 'no-downgrade',
-  trustPolicyExclude,
 };
 
 export default createPnpmfile(defaultConfig);
