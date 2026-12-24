@@ -1,5 +1,17 @@
 # pnpm-plugin-skuba
 
+## 5.0.0
+
+### Major Changes
+
+- **deps:** Require Node.js 24.11.0+ ([#2687](https://github.com/seek-oss/skuba/pull/2687) [`817699f`](https://github.com/seek-oss/skuba/commit/817699f667074d95622d44cdde8ef141b31a8b2f))
+
+### Patch Changes
+
+- **lint:** Remove `semver@6.3.1` from `pnpm-workspace.yaml` `trustPolicyExclude` list ([#2724](https://github.com/seek-oss/skuba/pull/2724) [`6329ebc`](https://github.com/seek-oss/skuba/commit/6329ebcd8c2f573a419aa152bfe04bd88ccc5aad))
+
+  This legacy package version is no longer a transitive dependency of skuba.
+
 ## 4.0.1
 
 ### Patch Changes
