@@ -75,7 +75,7 @@ it('lints with pending changes after an upgrade so a clean lint still pushes', a
 
   await test();
 
-  expect(lint).toHaveBeenCalledWith([], undefined, true, {
+  expect(lint).toHaveBeenCalledWith([], undefined, {
     pendingChanges: true,
   });
   expect(exec.mock.calls[0]?.[0]).toBe('vitest');
@@ -92,7 +92,7 @@ it('forwards only --debug into the post-upgrade lint', async () => {
 
   await test();
 
-  expect(lint).toHaveBeenCalledWith(['--debug'], undefined, true, {
+  expect(lint).toHaveBeenCalledWith(['--debug'], undefined, {
     pendingChanges: true,
   });
 });

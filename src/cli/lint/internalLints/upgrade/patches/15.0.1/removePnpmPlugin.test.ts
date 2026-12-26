@@ -134,13 +134,10 @@ describe('removePnpmPlugin', () => {
       publicHoistPattern:
         - '@arethetypeswrong/core' # Managed by skuba
         - '@changesets/cli' # Managed by skuba
-        - '@eslint/*' # Managed by skuba
         - '@skuba-lib/*' # Managed by skuba
         - '@types*' # Managed by skuba
         - '@vitest/*' # Managed by skuba
         - esbuild # Managed by skuba
-        - eslint # Managed by skuba
-        - eslint-config-skuba # Managed by skuba
         - oxc-config-seek # Managed by skuba
         - oxfmt # Managed by skuba
         - oxlint # Managed by skuba
@@ -217,13 +214,10 @@ configDependencies:
       publicHoistPattern:
         - '@arethetypeswrong/core' # Managed by skuba
         - '@changesets/cli' # Managed by skuba
-        - '@eslint/*' # Managed by skuba
         - '@skuba-lib/*' # Managed by skuba
         - '@types*' # Managed by skuba
         - '@vitest/*' # Managed by skuba
         - esbuild # Managed by skuba
-        - eslint # Managed by skuba
-        - eslint-config-skuba # Managed by skuba
         - oxc-config-seek # Managed by skuba
         - oxfmt # Managed by skuba
         - oxlint # Managed by skuba

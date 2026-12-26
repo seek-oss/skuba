@@ -1,7 +1,7 @@
 import stream from 'stream';
 
-import { runESLintInCurrentThread, runESLintInWorkerThread } from './eslint.js';
 import { runOxfmtInNewProcess } from './oxfmt.js';
+import { runOxlintInNewProcess } from './oxlint.js';
 import { runTscInNewProcess } from './tsc.js';
 import type { Input } from './types.js';
 
@@ -26,43 +26,27 @@ export class StreamInterceptor extends stream.Transform {
 }
 
 const lintConcurrently = async ({ tscOutputStream, ...input }: Input) => {
-  const [eslint, oxfmt, tscOk] = await Promise.all([
-    runESLintInWorkerThread(input),
+  const [oxlint, oxfmt, tscOk] = await Promise.all([
+    runOxlintInNewProcess(input),
     runOxfmtInNewProcess(input),
     runTscInNewProcess({ ...input, tscOutputStream }),
   ]);
 
-  return { eslint, oxfmt, tscOk };
+  return { oxlint, oxfmt, tscOk };
 };
 
 /**
  * Run linting tools `--serial`ly for resource-constrained environments.
- *
- * Note that we still run ESLint in a worker thread as a counterintuitive
- * optimisation. Memory can be more readily freed on worker thread exit, which
- * isn't as easy with a monolithic main thread.
  */
 const lintSerially = async ({ tscOutputStream, ...input }: Input) => {
-  const eslint = await runESLintInWorkerThread(input);
+  const oxlint = await runOxlintInNewProcess(input);
   const oxfmt = await runOxfmtInNewProcess(input);
   const tscOk = await runTscInNewProcess({ ...input, tscOutputStream });
 
-  return { eslint, oxfmt, tscOk };
-};
-
-const lintSeriallyWithoutWorkerThreads = async (input: Input) => {
-  const eslint = await runESLintInCurrentThread(input);
-  const oxfmt = await runOxfmtInNewProcess(input);
-  const tscOk = await runTscInNewProcess(input);
-
-  return { eslint, oxfmt, tscOk };
+  return { oxlint, oxfmt, tscOk };
 };
 
 const selectLintFunction = (input: Input) => {
-  if (!input.workerThreads) {
-    return lintSeriallyWithoutWorkerThreads;
-  }
-
   // `--debug` implies `--serial`.
   const isSerial = input.debug || input.serial;
 
@@ -75,10 +59,10 @@ export const externalLint = async (input: Input) => {
   const tscOutputStream = new StreamInterceptor();
   tscOutputStream.pipe(input.tscOutputStream ?? process.stdout);
 
-  const { eslint, oxfmt, tscOk } = await lint({ ...input, tscOutputStream });
+  const { oxlint, oxfmt, tscOk } = await lint({ ...input, tscOutputStream });
 
   return {
-    eslint,
+    oxlint,
     oxfmt,
     tscOk,
     tscOutputStream,

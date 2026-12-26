@@ -164,8 +164,8 @@ test.each`
   await prepareTempDirectory(baseDir, tempDir);
 
   await expect(
-    // Disable worker threads as they can't run in a TypeScript context.
-    lint(args, tscOutputStream, false),
+    // Run serially for deterministic output ordering.
+    lint([...args, '--serial'], tscOutputStream),
   ).resolves.toBeUndefined();
 
   const tempDirRegex = new RegExp(tempDir, 'g');
