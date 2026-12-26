@@ -87,16 +87,51 @@ export const rewriteFileEslintDisableComments = async (
   return edits.length ? astRoot.commitEdits(edits) : contents;
 };
 
+/**
+ * Finds directories that still have an ESLint config, such as packages that do
+ * not use `eslint-config-skuba`, where ESLint needs the original rule names.
+ */
+const createIsLintedByEslint = async (root: string) => {
+  const findDirs = async (pattern: string) =>
+    new Set(
+      (await globFiles(pattern, { cwd: root, exclude: GLOB_IGNORE })).map(
+        (file) => path.dirname(file),
+      ),
+    );
+
+  const [eslintDirs, oxlintDirs] = await Promise.all([
+    findDirs('**/eslint.config.{js,cjs,mjs,ts,cts,mts}'),
+    findDirs('**/{oxlint.config.{ts,mts},.oxlintrc.{json,jsonc}}'),
+  ]);
+
+  const isLintedByEslint = (relativePath: string): boolean => {
+    const dir = path.dirname(relativePath);
+
+    // The nearest config applies.
+    if (oxlintDirs.has(dir)) {
+      return false;
+    }
+
+    return eslintDirs.has(dir) || (dir !== '.' && isLintedByEslint(dir));
+  };
+
+  return isLintedByEslint;
+};
+
 export const migrateEslintDisableComments: PatchFunction = async ({
   mode,
   dir = process.cwd(),
 }): Promise<PatchReturnType> => {
   const root = (await Git.findRoot({ dir })) ?? dir;
 
-  const sourceFilePaths = await globFiles([SOURCE_FILE_GLOB], {
-    cwd: root,
-    exclude: GLOB_IGNORE,
-  });
+  const isLintedByEslint = await createIsLintedByEslint(root);
+
+  const sourceFilePaths = (
+    await globFiles([SOURCE_FILE_GLOB], {
+      cwd: root,
+      exclude: GLOB_IGNORE,
+    })
+  ).filter((file) => !isLintedByEslint(file));
 
   const patchedFiles = (
     await Promise.all(

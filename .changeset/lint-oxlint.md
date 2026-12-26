@@ -8,6 +8,8 @@ lint, format: Replace ESLint with Oxlint
 
 `skuba format` migrates each `eslint.config.js` built on `eslint-config-skuba` to an `oxlint.config.ts`; other ESLint configs are left in place with a warning. Customisations relative to `eslint-config-skuba` are carried over as overrides, and rules that Oxlint does not support are listed in a warning. Each `oxlint.config.ts` sets `ignorePatterns` from `oxlint-config-skuba`, as Oxlint does not inherit them through `extends`. It also renames rules in `eslint-disable` comments that Oxlint knows by a different name, removes `eslint-config-skuba` and `eslint-plugin-skuba` from your dependencies, and replaces the ESLint VS Code recommendation with Oxc.
 
+`baseUrl` is removed from `tsconfig.json` files, as Oxlint's type-aware rules do not support it.
+
 Some rules are no longer enforced:
 
 - `skuba/no-sync-in-promise-iterable`, as Oxlint JS plugins cannot access TypeScript type information

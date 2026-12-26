@@ -17,6 +17,7 @@ import {
   createOxlintMigrateRunner,
   createWrapperSource,
   parseSkippedRules,
+  parseWarnings,
   pnpmDlxConfigFlags,
   resolveBaselineSpecifier,
 } from './oxlintMigrateDlx.js';
@@ -111,7 +112,63 @@ describe('parseSkippedRules', () => {
   });
 });
 
+describe('parseWarnings', () => {
+  it('joins warnings with their details', () => {
+    const stderr = `Progress: resolved 1, done
+⚠️  Warnings (2):
+   * Settings not migrated (not supported by oxlint):
+     * \`import-x/resolver\`
+     * \`n\`
+   * special parser detected: foo`;
+
+    expect(parseWarnings(stderr)).toStrictEqual(
+      new Set([
+        'Settings not migrated (not supported by oxlint): `import-x/resolver` `n`',
+        'special parser detected: foo',
+      ]),
+    );
+  });
+
+  it('ignores other output', () => {
+    expect(parseWarnings('   * not a warning')).toStrictEqual(new Set());
+  });
+});
+
 describe('createWrapperSource', () => {
+  it('loads a config from its own directory', async () => {
+    const configPath = path.join(tempDir, 'packages/a/eslint.config.mjs');
+    const wrapperPath = path.join(tempDir, 'wrapper.mjs');
+
+    await write(path.join(tempDir, 'packages/a/ignores.json'), '["lib/"]');
+    await write(
+      configPath,
+      `import fs from 'node:fs';
+export default [{ ignores: JSON.parse(fs.readFileSync('./ignores.json', 'utf8')) }];
+`,
+    );
+    await write(
+      wrapperPath,
+      createWrapperSource(
+        pathToFileURL(configPath).href,
+        path.dirname(configPath),
+      ),
+    );
+
+    const { stdout } = await execa(
+      process.execPath,
+      [
+        '--input-type=module',
+        '--eval',
+        `console.log(JSON.stringify((await import(${JSON.stringify(
+          pathToFileURL(wrapperPath).href,
+        )})).default));`,
+      ],
+      { cwd: tempDir },
+    );
+
+    expect(JSON.parse(stdout)).toStrictEqual([{ ignores: ['lib/'] }]);
+  });
+
   it('renames rules that @oxlint/migrate would drop', async () => {
     const configPath = path.join(tempDir, 'eslint.config.mjs');
     const wrapperPath = path.join(tempDir, 'wrapper.mjs');
@@ -227,6 +284,53 @@ describe('RESOLVE_HOOK_SOURCE', () => {
     },
   );
 
+  it('falls back to the dependencies of ESLint', async () => {
+    const eslintDir = path.join(tempDir, 'store/node_modules/eslint');
+    await write(
+      path.join(eslintDir, 'package.json'),
+      JSON.stringify({ name: 'eslint', main: 'index.js' }),
+    );
+    await write(path.join(eslintDir, 'index.js'), '');
+    await write(
+      path.join(tempDir, 'store/node_modules/@eslint/js/package.json'),
+      JSON.stringify({ name: '@eslint/js', main: 'index.js' }),
+    );
+    await write(
+      path.join(tempDir, 'store/node_modules/@eslint/js/index.js'),
+      "module.exports = 'from eslint';\n",
+    );
+    await fs.promises.mkdir(path.join(tempDir, 'dlx/node_modules'), {
+      recursive: true,
+    });
+    await fs.promises.symlink(
+      eslintDir,
+      path.join(tempDir, 'dlx/node_modules/eslint'),
+    );
+
+    await expect(
+      runWithHook("export { default } from '@eslint/js';\n", 'config.mjs'),
+    ).resolves.toBe('from eslint');
+    await expect(
+      runWithHook("module.exports = require('@eslint/js');\n", 'config.cjs'),
+    ).resolves.toBe('from eslint');
+  });
+
+  it('keeps the error code when an optional package is missing', async () => {
+    await expect(
+      runWithHook(
+        `let code;
+try {
+  require('skuba-no-such-package');
+} catch (error) {
+  code = error.code;
+}
+module.exports = code;
+`,
+        'config.cjs',
+      ),
+    ).resolves.toBe('MODULE_NOT_FOUND');
+  });
+
   it('loads a TypeScript config with jiti like ESLint does', async () => {
     const hookPath = path.join(tempDir, 'hook.mjs');
     const entryPath = path.join(tempDir, 'dlx/entry.mjs');
@@ -318,7 +422,10 @@ describe('createOxlintMigrateRunner', () => {
 
     const execInRoot = vi.fn(async (_command: string, ...args: string[]) => {
       await write(args.at(-1)!, JSON.stringify({ rules: { eqeqeq: 'error' } }));
-      return { stdout: '       - quotes: Deprecated.\n' };
+      return {
+        stdout: '       - quotes: Deprecated.\n',
+        stderr: '⚠️  Warnings (1):\n   * careful\n',
+      };
     });
     vi.mocked(createExec).mockReturnValue(execInRoot as never);
 
@@ -327,6 +434,7 @@ describe('createOxlintMigrateRunner', () => {
     await expect(runner.migrate('eslint-config-skuba')).resolves.toStrictEqual({
       config: { rules: { eqeqeq: 'error' } },
       skippedRules: new Set(['quotes']),
+      warnings: new Set(['careful']),
     });
 
     const [command, ...args] = execInRoot.mock.calls[0]!;

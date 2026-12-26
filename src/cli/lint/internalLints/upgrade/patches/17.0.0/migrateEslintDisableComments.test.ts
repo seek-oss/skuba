@@ -199,6 +199,47 @@ describe('migrateEslintDisableComments', () => {
   });
 });
 
+describe('files that ESLint still lints', () => {
+  afterEach(() => {
+    vi.resetAllMocks();
+    vol.reset();
+  });
+
+  it('only rewrites comments where Oxlint applies', async () => {
+    await vol.promises.mkdir(process.cwd(), { recursive: true });
+    findRoot.mockResolvedValue(process.cwd());
+
+    const comment = '// eslint-disable-next-line no-sync\n';
+    const renamed = '// eslint-disable-next-line node/no-sync\n';
+
+    vol.fromJSON(
+      {
+        '.oxlintrc.json': '{}',
+        'src/index.ts': comment,
+        'packages/eslint/eslint.config.js': '',
+        'packages/eslint/src/index.ts': comment,
+        'packages/eslint/nested/oxlint.config.ts': '',
+        'packages/eslint/nested/index.ts': comment,
+        'packages/both/eslint.config.js': '',
+        'packages/both/oxlint.config.ts': '',
+        'packages/both/index.ts': comment,
+      },
+      process.cwd(),
+    );
+
+    await expect(migrateEslintDisableComments(baseArgs)).resolves.toStrictEqual(
+      { result: 'apply' } satisfies PatchReturnType,
+    );
+
+    expect(volToJson()).toMatchObject({
+      'src/index.ts': renamed,
+      'packages/eslint/src/index.ts': comment,
+      'packages/eslint/nested/index.ts': renamed,
+      'packages/both/index.ts': renamed,
+    });
+  });
+});
+
 describe('tryMigrateEslintDisableComments', () => {
   afterEach(() => {
     vi.resetAllMocks();

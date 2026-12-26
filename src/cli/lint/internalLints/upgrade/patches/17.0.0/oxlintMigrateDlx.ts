@@ -63,7 +63,8 @@ export const pnpmDlxConfigFlags = (config: Record<string, unknown>): string[] =>
 /**
  * Consumer ESLint configs import packages like `eslint-config-skuba` that are
  * no longer installed in the project. This hook retries a bare import that
- * fails from the dlx entrypoint, which can see the packages dlx installed.
+ * fails from the dlx entrypoint, which can see the packages dlx installed, then
+ * from ESLint and `eslint-config-skuba`, as skuba 16 also hoisted `@eslint/*`.
  *
  * jiti loads TypeScript configs through `require`, whose resolution ignores
  * `parentURL`, so a failed `require` is retried with `createRequire` instead.
@@ -84,6 +85,29 @@ const isBare = (specifier) =>
   !specifier.startsWith('/') &&
   !specifier.includes(':');
 
+// Resolving through createRequire runs this hook again.
+let isRetrying = false;
+
+const retry = (resolveFrom) => {
+  const entrypoint = process.argv[1];
+  if (!entrypoint) {
+    return;
+  }
+
+  isRetrying = true;
+  try {
+    for (const parent of [undefined, 'eslint', 'eslint-config-skuba']) {
+      try {
+        return resolveFrom(
+          parent ? createRequire(entrypoint).resolve(parent) : entrypoint,
+        );
+      } catch {}
+    }
+  } finally {
+    isRetrying = false;
+  }
+};
+
 registerHooks({
   resolve(requested, context, nextResolve) {
     const specifier = aliases.get(requested) ?? requested;
@@ -91,35 +115,122 @@ registerHooks({
     try {
       return nextResolve(specifier, context);
     } catch (error) {
-      const entrypoint = process.argv[1];
-
-      if (!isBare(specifier) || !entrypoint) {
+      if (isRetrying || !isBare(specifier)) {
         throw error;
       }
+
+      let resolved;
 
       if (error?.code === 'MODULE_NOT_FOUND') {
-        return {
+        resolved = retry((parent) => ({
           shortCircuit: true,
-          url: pathToFileURL(createRequire(entrypoint).resolve(specifier)).href,
-        };
+          url: pathToFileURL(createRequire(parent).resolve(specifier)).href,
+        }));
+      } else if (error?.code === 'ERR_MODULE_NOT_FOUND') {
+        resolved = retry((parent) =>
+          nextResolve(specifier, {
+            ...context,
+            parentURL: pathToFileURL(parent).href,
+          }),
+        );
       }
 
-      if (error?.code !== 'ERR_MODULE_NOT_FOUND') {
+      if (!resolved) {
         throw error;
       }
 
-      return nextResolve(specifier, {
-        ...context,
-        parentURL: pathToFileURL(entrypoint).href,
-      });
+      return resolved;
     }
   },
 });
 `;
 
 /**
- * Wraps an ESLint config so rules that `@oxlint/migrate` would drop are
- * renamed to their Oxlint equivalents first.
+ * `@oxlint/migrate` always drops `sort-imports`, so pass it through as a rule
+ * of a JS plugin and restore its name afterwards.
+ */
+export const SORT_IMPORTS_PLACEHOLDER = 'eslint-js/sort-imports';
+
+/**
+ * Marks a `files` entry that carries `{ files, excludeFiles }` as JSON.
+ */
+export const OVERRIDE_PREFIX = 'skuba-override:';
+
+/**
+ * Prepares an ESLint config for `@oxlint/migrate`:
+ *
+ * - Rules that it would drop are renamed to their Oxlint equivalents.
+ * - `files` are replaced with a unique entry that also carries `ignores`.
+ *   Otherwise, it merges adjacent overrides, which hides whether a rule was set
+ *   before or after `eslint-config-skuba`, and drops `ignores` or applies them
+ *   to every rule if the config object does not set `files`.
+ */
+export const PREPARE_CONFIG_SOURCE = `const renames = ${JSON.stringify({
+  ...ESLINT_RULE_RENAMES,
+  'sort-imports': SORT_IMPORTS_PLACEHOLDER,
+})};
+
+const isObject = (value) => typeof value === 'object' && value !== null;
+
+let nextId = 0;
+
+const prepareFiles = (files, excludeFiles) => {
+  // Leave combined patterns such as [['a', 'b']] for @oxlint/migrate to report.
+  const isCombined = (file) => Array.isArray(file) && file.length > 1;
+  const simple = [files]
+    .flat()
+    .filter((file) => !isCombined(file))
+    .flat()
+    .filter((file) => typeof file === 'string');
+
+  return [
+    ...(simple.length
+      ? [
+          ${JSON.stringify(OVERRIDE_PREFIX)} +
+            JSON.stringify({ id: nextId++, files: simple, excludeFiles }),
+        ]
+      : []),
+    ...[files].flat().filter((file) => isCombined(file) || typeof file === 'function'),
+  ];
+};
+
+const prepare = (value) => {
+  if (Array.isArray(value)) {
+    return value.map(prepare);
+  }
+
+  if (!isObject(value)) {
+    return value;
+  }
+
+  const { ignores, ...entry } = value;
+
+  // Like ESLint, treat ignores as global when they are the only setting.
+  const isScoped =
+    Array.isArray(ignores) && Object.keys(entry).some((key) => key !== 'name');
+
+  const files = value.files ?? (isScoped ? ['**/*'] : undefined);
+
+  return {
+    ...(isScoped ? entry : value),
+    ...(files && { files: prepareFiles(files, isScoped ? ignores : undefined) }),
+    ...(isObject(value.rules) && {
+      rules: Object.fromEntries(
+        Object.entries(value.rules).map(([name, setting]) => [
+          renames[name] ?? name,
+          setting,
+        ]),
+      ),
+    }),
+  };
+};
+`;
+
+/**
+ * Wraps an ESLint config so it is prepared for `@oxlint/migrate` first.
+ *
+ * The config is loaded from its own directory, as ESLint would when it runs in
+ * that package, so paths relative to the working directory resolve.
  *
  * TypeScript configs are loaded with jiti, as ESLint 9 does, rather than with
  * Node.js type stripping, which rejects syntax such as enums and extensionless
@@ -127,8 +238,9 @@ registerHooks({
  */
 export const createWrapperSource = (
   specifier: string,
+  configDir?: string,
 ): string => `const specifier = ${JSON.stringify(specifier)};
-
+${configDir ? `\nprocess.chdir(${JSON.stringify(configDir)});\n` : ''}
 const load = async () => {
   if (/\\.[cm]?ts$/.test(specifier)) {
     const { createJiti } = await import('jiti');
@@ -142,31 +254,8 @@ const load = async () => {
 
 const config = await load();
 
-const renames = ${JSON.stringify(ESLINT_RULE_RENAMES)};
-
-const isObject = (value) => typeof value === 'object' && value !== null;
-
-const rename = (value) => {
-  if (Array.isArray(value)) {
-    return value.map(rename);
-  }
-
-  if (!isObject(value) || !isObject(value.rules)) {
-    return value;
-  }
-
-  return {
-    ...value,
-    rules: Object.fromEntries(
-      Object.entries(value.rules).map(([name, setting]) => [
-        renames[name] ?? name,
-        setting,
-      ]),
-    ),
-  };
-};
-
-export default rename(await config);
+${PREPARE_CONFIG_SOURCE}
+export default prepare(await config);
 `;
 
 /**
@@ -178,6 +267,25 @@ export const parseSkippedRules = (stdout: string): Set<string> =>
       rule ? [rule] : [],
     ),
   );
+
+/**
+ * Reads the warnings that `@oxlint/migrate` prints to stderr, joining each with
+ * its indented details.
+ */
+export const parseWarnings = (stderr: string): Set<string> => {
+  const [, list = ''] = stderr.split(/^.*Warnings \(\d+\):$/m);
+  const warnings: string[] = [];
+
+  for (const [, indent, text] of list.matchAll(/^( {3}| {5})\* (.+)$/gm)) {
+    if (indent?.length === 3 || !warnings.length) {
+      warnings.push(text ?? '');
+    } else {
+      warnings.push(`${warnings.pop()} ${text}`);
+    }
+  }
+
+  return new Set(warnings);
+};
 
 /**
  * Returns the copy of `eslint-config-skuba` that an ESLint config at
@@ -197,14 +305,16 @@ export const resolveBaselineSpecifier = (configPath: string): string => {
 export type MigratedConfig = {
   config: Record<string, unknown>;
   skippedRules: Set<string>;
+  warnings: Set<string>;
 };
 
 export type OxlintMigrateRunner = {
   /**
    * Migrates the ESLint config at `specifier`: a file URL, or a package name
-   * such as `eslint-config-skuba`.
+   * such as `eslint-config-skuba`. A config that belongs to the project is
+   * loaded from its directory, `configDir`.
    */
-  migrate: (specifier: string) => Promise<MigratedConfig>;
+  migrate: (specifier: string, configDir?: string) => Promise<MigratedConfig>;
   cleanup: () => Promise<void>;
 };
 
@@ -250,18 +360,18 @@ export const createOxlintMigrateRunner = async (
   let count = 0;
 
   return {
-    migrate: async (specifier) => {
+    migrate: async (specifier, configDir) => {
       const id = count++;
       const wrapperPath = path.join(tempDir, `eslint.config.${id}.mjs`);
       const outputPath = path.join(tempDir, `oxlintrc.${id}.json`);
 
       await fs.promises.writeFile(
         wrapperPath,
-        createWrapperSource(specifier),
+        createWrapperSource(specifier, configDir),
         'utf8',
       );
 
-      const { stdout } = await execInRoot(
+      const { stdout, stderr } = await execInRoot(
         'pnpm',
         ...configFlags,
         ...packageFlags,
@@ -278,7 +388,11 @@ export const createOxlintMigrateRunner = async (
         await fs.promises.readFile(outputPath, 'utf8'),
       ) as Record<string, unknown>;
 
-      return { config, skippedRules: parseSkippedRules(String(stdout)) };
+      return {
+        config,
+        skippedRules: parseSkippedRules(String(stdout)),
+        warnings: parseWarnings(String(stderr)),
+      };
     },
     cleanup: () => fs.promises.rm(tempDir, { force: true, recursive: true }),
   };

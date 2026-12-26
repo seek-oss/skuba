@@ -111,6 +111,8 @@ Patch skipped: Migrate ESLint config to Oxlint - no ESLint config files found up
 
 Patch skipped: Rename rules in ESLint disable comments for Oxlint - no ESLint disable comments to rename upgrade-skuba
 
+Patch skipped: Remove baseUrl from tsconfig.json for Oxlint - no tsconfig.json files to patch upgrade-skuba
+
 skuba update complete. upgrade-skuba
 
 Processed skuba lints in <random>s.
@@ -269,6 +271,8 @@ Patch skipped: Migrate ESLint config to Oxlint - no ESLint config files found up
 
 Patch skipped: Rename rules in ESLint disable comments for Oxlint - no ESLint disable comments to rename upgrade-skuba
 
+Patch skipped: Remove baseUrl from tsconfig.json for Oxlint - no tsconfig.json files to patch upgrade-skuba
+
 skuba update complete. upgrade-skuba
 
 Processed skuba lints in <random>s.
@@ -399,6 +403,8 @@ Patch skipped: Migrate ESLint config to Oxlint - no ESLint config files found up
 
 Patch skipped: Rename rules in ESLint disable comments for Oxlint - no ESLint disable comments to rename upgrade-skuba
 
+Patch skipped: Remove baseUrl from tsconfig.json for Oxlint - no tsconfig.json files to patch upgrade-skuba
+
 skuba update complete. upgrade-skuba
 
 Processed skuba lints in <random>s.
@@ -525,6 +531,8 @@ Patch skipped: Replace skuba release with semantic-release - no skuba release us
 Patch skipped: Migrate ESLint config to Oxlint - no ESLint config files found upgrade-skuba
 
 Patch skipped: Rename rules in ESLint disable comments for Oxlint - no ESLint disable comments to rename upgrade-skuba
+
+Patch skipped: Remove baseUrl from tsconfig.json for Oxlint - no tsconfig.json files to patch upgrade-skuba
 
 skuba update complete. upgrade-skuba
 
