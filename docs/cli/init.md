@@ -203,6 +203,7 @@ Familiarise yourself with the directory structure that **skuba** has created:
 ├── .nvmrc
 ├── Dockerfile
 ├── oxfmt.config.ts
+├── oxlint.config.ts
 ├── README.md
 ├── docker-compose.yml
 ├── vitest.config.ts

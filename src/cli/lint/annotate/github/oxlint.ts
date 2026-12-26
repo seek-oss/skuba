@@ -23,7 +23,9 @@ export const createOxlintAnnotations = (
         message: diagnostic.help
           ? `${diagnostic.message}\n\n${diagnostic.help}`
           : diagnostic.message,
-        path: diagnostic.filename,
+        // GitHub requires a path. The message names any file that Oxlint could
+        // not read.
+        path: diagnostic.filename ?? 'package.json',
         title: `Oxlint${rule ? ` (${rule})` : ''}`,
       };
     },

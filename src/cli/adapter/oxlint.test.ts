@@ -184,6 +184,114 @@ describe('runOxlint', () => {
     );
   });
 
+  it('repeats fixes that overlap until none remain', async () => {
+    await writeFixture(
+      '.oxlintrc.json',
+      JSON.stringify({
+        categories: { correctness: 'off' },
+        rules: { 'no-else-return': 'error', 'no-implicit-coercion': 'error' },
+      }),
+    );
+    // Oxlint needs three passes to fix this.
+    await writeFixture(
+      'a.js',
+      `export function f(a, b) {
+  if (a) {
+    return 1;
+  } else {
+    if (b) {
+      return 2;
+    } else {
+      return !!b;
+    }
+  }
+}
+`,
+    );
+
+    const result = await runOxlint(
+      'format',
+      logger,
+      path.join(dir, '.oxlintrc.json'),
+    );
+
+    expect(result.ok).toBe(true);
+
+    const fixed = await readFixture('a.js');
+    expect(fixed).toContain('return Boolean(b);');
+    expect(fixed).not.toContain('else');
+  });
+
+  it('reports a file that is not UTF-8', async () => {
+    await writeFixture('.oxlintrc.json', CONFIG);
+    await writeFile(
+      path.join(dir, 'a.js'),
+      Buffer.from('export const a = "caf\xe9";\n', 'latin1'),
+    );
+
+    const result = await runOxlint(
+      'lint',
+      logger,
+      path.join(dir, '.oxlintrc.json'),
+    );
+
+    expect(result.ok).toBe(false);
+    expect(result.fixable).toBe(false);
+    expect(result.errors[0]?.filename).toBeUndefined();
+    expect(output()).toContain('(no file)');
+    expect(output()).toContain('invalid utf-8 sequence');
+  });
+
+  it.each([{ denyWarnings: true }, { maxWarnings: 0 }])(
+    'fails on warnings when the config sets %j',
+    async (options) => {
+      await writeFixture(
+        '.oxlintrc.json',
+        JSON.stringify({
+          options,
+          categories: { correctness: 'off' },
+          rules: { 'no-console': 'warn' },
+        }),
+      );
+      await writeFixture('a.js', 'console.log(1);\n');
+
+      const result = await runOxlint(
+        'lint',
+        logger,
+        path.join(dir, '.oxlintrc.json'),
+      );
+
+      expect(result.ok).toBe(false);
+      expect(result.errors).toStrictEqual([]);
+      expect(result.warnings).toHaveLength(1);
+      expect(result.output).toContain('Unexpected console statement.');
+    },
+  );
+
+  it.each`
+    rule            | severity   | source                       | ok       | fixable
+    ${'no-var'}     | ${'warn'}  | ${'var a = 1;'}              | ${true}  | ${true}
+    ${'no-console'} | ${'warn'}  | ${'console.log(1);'}         | ${true}  | ${false}
+    ${'no-console'} | ${'error'} | ${'console.log(1);'}         | ${false} | ${false}
+    ${'no-var'}     | ${'error'} | ${'var a = 1; export { a }'} | ${false} | ${true}
+  `(
+    'reports $rule at $severity as fixable: $fixable',
+    async ({ rule, severity, source, ok, fixable }) => {
+      await writeFixture(
+        '.oxlintrc.json',
+        JSON.stringify({
+          categories: { correctness: 'off' },
+          rules: { [rule as string]: severity as string },
+        }),
+      );
+      await writeFixture('a.js', `${source as string}\n`);
+
+      await expect(
+        runOxlint('lint', logger, path.join(dir, '.oxlintrc.json')),
+      ).resolves.toMatchObject({ ok, fixable });
+    },
+  );
+
   it('reports an exec failure for an invalid config', async () => {
     await writeFixture('.oxlintrc.json', '{ "rules": { "no-var": "nope" } }');
     await writeFixture('a.js', 'export const a = 1;\n');

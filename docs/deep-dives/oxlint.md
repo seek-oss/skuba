@@ -14,6 +14,17 @@ which extends SEEK's shared [oxc-config-seek] preset with stricter rules around 
 
 ---
 
+## TypeScript configuration
+
+Type-aware rules run on the native TypeScript compiler,
+which rejects options that TypeScript 6 only deprecates.
+Remove `baseUrl` from your `tsconfig.json`,
+even if `tsc` accepts it with `ignoreDeprecations`;
+otherwise `skuba lint` fails with `Option 'baseUrl' has been removed`.
+Use [subpath imports] in place of path aliases that rely on it.
+
+---
+
 ## Extend configuration
 
 Please contribute to the [oxc-config-seek] preset if you feel something is missing!
@@ -83,6 +94,7 @@ get value() {
 ```
 
 `skuba lint` reports disable comments that no longer suppress anything.
+Oxlint cannot fix these automatically, so `skuba format` leaves them for you to remove.
 
 ---
 
@@ -146,5 +158,6 @@ Consider the following alternatives:
 [oxc-config-seek]: https://github.com/seek-oss/oxc-config-seek
 [oxlint-config-skuba]: https://github.com/seek-oss/skuba/tree/main/packages/oxlint-config-skuba
 [oxlint]: https://oxc.rs/docs/guide/usage/linter.html
+[subpath imports]: ./esm.md
 [type guard]: https://www.typescriptlang.org/docs/handbook/advanced-types.html#user-defined-type-guards
 [unsound type]: https://effectivetypescript.com/2021/05/06/unsoundness/#any

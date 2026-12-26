@@ -1,4 +1,4 @@
-import { styleText } from 'node:util';
+import { isDeepStrictEqual, styleText } from 'node:util';
 import path from 'path';
 
 import { ExecaError } from 'execa';
@@ -21,7 +21,8 @@ export interface OxlintDiagnostic {
   severity: 'error' | 'warning' | 'advice';
   url?: string;
   help?: string;
-  filename: string;
+  /** Omitted when Oxlint cannot read the file, e.g. as it is not UTF-8. */
+  filename?: string;
   labels: Array<{
     label?: string;
     span: {
@@ -53,6 +54,64 @@ export interface OxlintOutput {
 export const ruleNameFromCode = (code: string | undefined) =>
   code?.replace(/^(.+)\((.+)\)$/, '$1/$2');
 
+/**
+ * Reads the rules that `oxlint --fix` can fix, as Oxlint's JSON report does not
+ * say whether a diagnostic is fixable.
+ */
+const getFixableRules = async (): Promise<Map<string, boolean> | undefined> => {
+  try {
+    const { stdout } = await createExec({ stdio: 'pipe' })(
+      'oxlint',
+      '--rules',
+      '--format=json',
+    );
+
+    const rules = JSON.parse(String(stdout)) as Array<{
+      scope: string;
+      value: string;
+      /** e.g. `none`, `conditional_fix`, `fixable_suggestion` */
+      fix: string;
+    }>;
+
+    // `--fix` does not apply suggestions or dangerous fixes.
+    return new Map(
+      rules.map(({ scope, value, fix }) => [
+        `${scope}/${value}`,
+        /_(safe_)?fix(_or_suggestion)?$/.test(fix) &&
+          !fix.includes('dangerous'),
+      ]),
+    );
+  } catch {
+    return undefined;
+  }
+};
+
+const isFixable = (
+  { code }: OxlintDiagnostic,
+  fixableRules: Map<string, boolean> | undefined,
+): boolean => {
+  const rule = ruleNameFromCode(code);
+
+  // Diagnostics without a rule include unreadable files and unused disable
+  // comments, neither of which Oxlint can fix.
+  if (!rule) {
+    return false;
+  }
+
+  const fixable = fixableRules?.get(rule);
+  if (fixable !== undefined) {
+    return fixable;
+  }
+
+  // Oxlint does not list rules from JS plugins, so assume they are fixable. An
+  // unlisted name in a native scope, such as `typescript/tsconfig-error`, is
+  // not a rule.
+  const scope = `${rule.split('/')[0]}/`;
+  return ![...(fixableRules?.keys() ?? [])].some((name) =>
+    name.startsWith(scope),
+  );
+};
+
 const formatDiagnostic = (diagnostic: OxlintDiagnostic) => {
   const span = diagnostic.labels[0]?.span;
   const position = span ? `${span.line}:${span.column}` : '0:0';
@@ -78,7 +137,7 @@ export const formatDiagnostics = (diagnostics: OxlintDiagnostic[]): string => {
     return '';
   }
 
-  const byFile = Map.groupBy(diagnostics, (d) => d.filename);
+  const byFile = Map.groupBy(diagnostics, (d) => d.filename ?? '(no file)');
 
   const errorCount = diagnostics.filter((d) => d.severity === 'error').length;
   const warningCount = diagnostics.length - errorCount;
@@ -133,6 +192,58 @@ const failure = (output: string): OxlintOutput => ({
   warnings: [],
 });
 
+type OxlintRun = {
+  diagnostics: OxlintDiagnostic[];
+  exitCode: number | undefined;
+  /** Why Oxlint failed, or what it printed if there is no report. */
+  message: string;
+  report: OxlintJsonReport | undefined;
+};
+
+const execOxlint = async (args: string[]): Promise<OxlintRun> => {
+  const exec = createExec({ stdio: 'pipe' });
+
+  let stdout: string;
+  let stderr: string;
+  let exitCode: number | undefined = 0;
+  let shortMessage = '';
+  try {
+    ({ stdout, stderr } = await exec('oxlint', ...args));
+  } catch (error) {
+    if (!(error instanceof ExecaError)) {
+      throw error;
+    }
+
+    stdout = typeof error.stdout === 'string' ? error.stdout : '';
+    stderr = typeof error.stderr === 'string' ? error.stderr : '';
+    exitCode = error.exitCode;
+    shortMessage = error.shortMessage;
+  }
+
+  const report = parseReport(stdout);
+
+  return {
+    // Oxlint lints files in parallel, so sort for deterministic output.
+    diagnostics: (report?.diagnostics ?? []).toSorted(
+      (a, b) =>
+        (a.filename ?? '').localeCompare(b.filename ?? '') ||
+        (a.labels[0]?.span.offset ?? 0) - (b.labels[0]?.span.offset ?? 0),
+    ),
+    exitCode,
+    // Oxlint prints nothing when it cannot start or is killed.
+    message:
+      [stderr, report ? '' : stdout].filter(Boolean).join('\n').trim() ||
+      shortMessage,
+    report,
+  };
+};
+
+/**
+ * Oxlint makes a single pass and skips fixes that overlap, so repeat until
+ * nothing changes. ESLint uses the same limit.
+ */
+const MAX_FIX_PASSES = 10;
+
 export const runOxlint = async (
   mode: 'format' | 'lint',
   logger: Logger,
@@ -151,8 +262,6 @@ export const runOxlint = async (
   logger.debug(`Using config ${path.relative(process.cwd(), configFile)}`);
   logger.debug('Processing files...');
 
-  const exec = createExec({ stdio: 'pipe' });
-
   const args = [
     '--config',
     configFile,
@@ -164,28 +273,34 @@ export const runOxlint = async (
 
   const start = process.hrtime.bigint();
 
-  let stdout: string;
-  let stderr: string;
-  try {
-    ({ stdout, stderr } = await exec('oxlint', ...args));
-  } catch (error) {
-    if (!(error instanceof ExecaError)) {
-      throw error;
-    }
+  let run = await execOxlint(args);
 
-    stdout = typeof error.stdout === 'string' ? error.stdout : '';
-    stderr = typeof error.stderr === 'string' ? error.stderr : '';
+  const fixableRules = run.diagnostics.length
+    ? await getFixableRules()
+    : undefined;
+
+  const hasFixable = () =>
+    run.diagnostics.some((diagnostic) => isFixable(diagnostic, fixableRules));
+
+  if (mode === 'format') {
+    for (let pass = 1; pass < MAX_FIX_PASSES && hasFixable(); pass++) {
+      const previous = run;
+      run = await execOxlint(args);
+
+      if (isDeepStrictEqual(run.diagnostics, previous.diagnostics)) {
+        break;
+      }
+    }
   }
 
   const end = process.hrtime.bigint();
 
-  const report = parseReport(stdout);
+  const { diagnostics, exitCode, message, report } = run;
 
   if (!report) {
-    const output = [stderr, stdout].filter(Boolean).join('\n').trim();
     logger.err('oxlint failed to run.');
-    logger.plain(output);
-    return failure(output);
+    logger.plain(message);
+    return failure(message);
   }
 
   logger.plain(
@@ -195,19 +310,19 @@ export const runOxlint = async (
     )}.`,
   );
 
-  // Oxlint lints files in parallel, so sort for deterministic output.
-  const diagnostics = report.diagnostics.toSorted(
-    (a, b) =>
-      a.filename.localeCompare(b.filename) ||
-      (a.labels[0]?.span.offset ?? 0) - (b.labels[0]?.span.offset ?? 0),
-  );
-
   const errors = diagnostics.filter((d) => d.severity === 'error');
   const warnings = diagnostics.filter((d) => d.severity !== 'error');
 
-  const ok = errors.length === 0;
+  // Oxlint can fail without reporting an error, such as when a config sets
+  // `denyWarnings` or `maxWarnings`.
+  const failedWithoutErrors = exitCode !== 0 && errors.length === 0;
 
-  const output = formatDiagnostics(diagnostics);
+  const output = [
+    formatDiagnostics(diagnostics),
+    failedWithoutErrors ? message : '',
+  ]
+    .filter(Boolean)
+    .join('\n\n');
 
   if (output) {
     logger.plain(output);
@@ -215,10 +330,8 @@ export const runOxlint = async (
 
   return {
     errors,
-    // Oxlint's JSON output does not indicate whether a diagnostic is
-    // autofixable, so we optimistically attempt a fix on failure.
-    fixable: !ok,
-    ok,
+    fixable: hasFixable(),
+    ok: exitCode === 0 && errors.length === 0,
     output,
     warnings,
   };

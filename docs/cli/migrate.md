@@ -586,7 +586,6 @@ An example of a resulting tsconfig.json:
 {
   "compilerOptions": {
 +   "skipLibCheck": true, // tsdown has optional peer deps
-+   "baseUrl": ".",
 +   "lib": ["ES2024"],
 +   "outDir": "lib",
 +   "target": "ES2024",

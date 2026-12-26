@@ -103,3 +103,27 @@ it('should default to line 1 without a title rule for diagnostics without labels
     },
   ]);
 });
+
+it('should annotate package.json for diagnostics without a file', () => {
+  const message =
+    'Failed to open file src/latin1.ts with error "invalid utf-8 sequence"';
+
+  expect(
+    createOxlintAnnotations({
+      errors: [{ message, severity: 'error', labels: [] }],
+      fixable: false,
+      ok: false,
+      output: '',
+      warnings: [],
+    }),
+  ).toStrictEqual([
+    {
+      annotation_level: 'failure',
+      end_line: 1,
+      message,
+      path: 'package.json',
+      start_line: 1,
+      title: 'Oxlint',
+    },
+  ]);
+});
