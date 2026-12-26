@@ -46,6 +46,9 @@ const skuba = defineConfig({
       rules: {
         // Import declaration order is handled by Oxfmt `sortImports`.
         'sort-imports': ['error', { ignoreDeclarationSort: true }],
+
+        // oxc-config-seek enables this for JavaScript files.
+        'no-use-before-define': 'off',
       },
     },
     {
